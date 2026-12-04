@@ -12,10 +12,11 @@ use gpui_kit::*;
 
 use crate::collector;
 use crate::format;
+use crate::history::History;
 use crate::look::palette::hex;
 use crate::look::{self, Look, Sources};
 use crate::procs::view::ProcessesView;
-use crate::sidebar::{self, SidebarState};
+use crate::sidebar::{self, Card, SidebarState};
 use crate::snapshot::Snapshot;
 use crate::text;
 
@@ -55,6 +56,16 @@ impl Page {
     }
 }
 
+/// A device with its own card in the sidebar and its own panel on the Performance page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Device {
+    Cpu,
+    Memory,
+    Disk,
+    Network,
+    Gpu,
+}
+
 pub struct TaskHawk {
     page: Page,
     processes: Entity<ProcessesView>,
@@ -62,6 +73,8 @@ pub struct TaskHawk {
     elevated: bool,
     look: Look,
     sources: Sources,
+    cpu: History,
+    mem: History,
 }
 
 impl TaskHawk {
@@ -95,6 +108,8 @@ impl TaskHawk {
             while let Some(snap) = snapshots.next().await {
                 let alive = this.update(cx, |this, cx| {
                     this.processes.update(cx, |p, cx| p.apply(snap.clone(), cx));
+                    this.cpu.push(snap.cpu_total);
+                    this.mem.push(mem_share(&snap));
                     this.last = Some(snap);
                     cx.notify();
                 });
@@ -123,6 +138,8 @@ impl TaskHawk {
             elevated,
             look,
             sources,
+            cpu: History::new(),
+            mem: History::new(),
         }
     }
 
@@ -138,6 +155,47 @@ impl TaskHawk {
     pub fn open(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
         cx.notify();
+    }
+
+    /// A sidebar card was clicked: its device on the Performance page.
+    pub fn open_device(&mut self, _device: Device, cx: &mut Context<Self>) {
+        self.open(Page::Performance, cx);
+    }
+
+    fn cards(&self) -> Vec<Card> {
+        let m = self.look.metrics;
+        let percent = |h: &History| {
+            h.last()
+                .map(format::percent)
+                .unwrap_or_else(|| text::NO_VALUE.into())
+        };
+        let none = |device, label, color| Card {
+            device,
+            label,
+            value: text::NO_VALUE.into(),
+            color,
+            chart: None,
+        };
+        vec![
+            Card {
+                device: Device::Cpu,
+                label: text::CARD_CPU,
+                value: percent(&self.cpu),
+                color: m.cpu,
+                chart: Some((self.cpu.iter().collect(), 100.0)),
+            },
+            Card {
+                device: Device::Memory,
+                label: text::CARD_MEMORY,
+                value: percent(&self.mem),
+                color: m.memory,
+                chart: Some((self.mem.iter().collect(), 100.0)),
+            },
+            // not collected yet: totals for disk and network, GPU load
+            none(Device::Disk, text::CARD_DISK, m.disk),
+            none(Device::Network, text::CARD_NETWORK, m.network),
+            none(Device::Gpu, text::CARD_GPU, m.gpu),
+        ]
     }
 
     pub fn relaunch_elevated(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -213,9 +271,10 @@ impl Render for TaskHawk {
                 .into_any_element(),
         };
         let sidebar = sidebar::render(
-            &SidebarState {
+            SidebarState {
                 page: self.page,
                 elevated: self.elevated,
+                cards: self.cards(),
             },
             &look,
             cx,
@@ -255,5 +314,14 @@ impl Render for TaskHawk {
                         .child(status),
                 ),
             )
+    }
+}
+
+/// Memory in use as a share of physical memory, 0..=100.
+fn mem_share(s: &Snapshot) -> f32 {
+    if s.mem_total == 0 {
+        0.0
+    } else {
+        (s.mem_used as f64 / s.mem_total as f64 * 100.0) as f32
     }
 }

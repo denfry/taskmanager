@@ -6,7 +6,15 @@ use std::collections::VecDeque;
 pub const POINTS: usize = 60;
 
 /// Rate charts never scale below these, so an idle disk or network is a flat line at the bottom, not magnified noise.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used once disk and network totals are collected")
+)]
 pub const DISK_FLOOR: f64 = 1_048_576.0; // 1 MB/s, in bytes per second
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used once disk and network totals are collected")
+)]
 pub const NET_FLOOR: f64 = 1_000_000.0; // 1 Mbit/s, in bits per second
 
 #[derive(Clone, Debug, Default)]
@@ -33,15 +41,15 @@ impl History {
         self.points.iter().copied()
     }
 
-    pub fn len(&self) -> usize {
-        self.points.len()
-    }
-
     pub fn last(&self) -> Option<f32> {
         self.points.back().copied()
     }
 
     /// 0 when empty.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "used once disk and network totals are collected")
+    )]
     pub fn max(&self) -> f32 {
         self.iter().fold(0.0, f32::max)
     }
@@ -49,6 +57,10 @@ impl History {
 
 /// The top of a rate chart: the smallest 1, 2 or 5 × 10ⁿ at or above `max`, never below `floor`. A fixed set of steps
 /// keeps the scale from jumping with every small change in traffic.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "used once disk and network totals are collected")
+)]
 pub fn nice_ceiling(max: f64, floor: f64) -> f64 {
     if !max.is_finite() || max <= floor {
         return floor;
@@ -71,7 +83,7 @@ mod tests {
         for i in 0..70 {
             h.push(i as f32);
         }
-        assert_eq!(h.len(), 60);
+        assert_eq!(h.iter().count(), 60);
         assert_eq!(h.iter().next(), Some(10.0));
         assert_eq!(h.iter().last(), Some(69.0));
         assert_eq!(h.last(), Some(69.0));

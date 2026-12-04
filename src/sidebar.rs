@@ -1,11 +1,12 @@
-//! The left column, always visible: navigation and the elevation button. (The load cards above the navigation come
-//! with the charts.)
+//! The left column, always visible: a load card per device with its last minute, the navigation, and the elevation
+//! button.
 
 use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::app::{Page, TaskHawk};
+use crate::app::{Device, Page, TaskHawk};
+use crate::chart::sparkline::sparkline;
 use crate::look::Look;
 use crate::text;
 
@@ -14,6 +15,57 @@ pub const WIDTH: f32 = 176.;
 pub struct SidebarState {
     pub page: Page,
     pub elevated: bool,
+    pub cards: Vec<Card>,
+}
+
+/// One device's card. `chart` is `None` while taskhawk doesn't collect that device's load: the card then shows
+/// `—` and no line, never an invented number.
+pub struct Card {
+    pub device: Device,
+    pub label: &'static str,
+    pub value: String,
+    pub color: Hsla,
+    pub chart: Option<(Vec<f32>, f32)>,
+}
+
+fn card(c: Card, look: &Look, cx: &mut Context<TaskHawk>) -> AnyElement {
+    let p = &look.palette;
+    let device = c.device;
+    v_flex()
+        .id(c.label)
+        .gap_1()
+        .px_2()
+        .py_1p5()
+        .rounded_md()
+        .bg(p.card_bg)
+        .cursor_pointer()
+        .hover(|s| s.bg(p.tile_hover))
+        .child(
+            h_flex()
+                .justify_between()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(p.text_secondary)
+                        .child(c.label.to_uppercase()),
+                )
+                // a missing value is muted: the metric's colour would make "—" read like a reading
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(if c.chart.is_some() {
+                            c.color
+                        } else {
+                            p.text_tertiary
+                        })
+                        .child(c.value),
+                ),
+        )
+        .child(div().h(px(26.)).when_some(c.chart, |el, (values, max)| {
+            el.child(sparkline(values, max, c.color))
+        }))
+        .on_click(cx.listener(move |this, _, _, cx| this.open_device(device, cx)))
+        .into_any_element()
 }
 
 /// rustyfiles' selection pill (`theme::selection_pill_joined` there): a short accent bar at the left edge of the
@@ -47,8 +99,13 @@ fn nav_item(page: Page, active: bool, look: &Look, cx: &mut Context<TaskHawk>) -
         .into_any_element()
 }
 
-pub fn render(state: &SidebarState, look: &Look, cx: &mut Context<TaskHawk>) -> AnyElement {
+pub fn render(state: SidebarState, look: &Look, cx: &mut Context<TaskHawk>) -> AnyElement {
     let p = &look.palette;
+    let cards = state
+        .cards
+        .into_iter()
+        .map(|c| card(c, look, cx))
+        .collect::<Vec<_>>();
     let nav = Page::ALL
         .into_iter()
         .map(|page| nav_item(page, page == state.page, look, cx))
@@ -87,6 +144,7 @@ pub fn render(state: &SidebarState, look: &Look, cx: &mut Context<TaskHawk>) -> 
         .bg(p.sidebar_bg)
         .border_r_1()
         .border_color(p.divider)
+        .child(v_flex().gap_1p5().pb_3().children(cards))
         .children(nav)
         .child(div().flex_1())
         .child(elevation)

@@ -5,6 +5,7 @@ compile_error!("taskhawk is a Windows task manager");
 
 mod app;
 mod blocking;
+mod chart;
 mod collector;
 mod format;
 mod history;

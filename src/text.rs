@@ -14,6 +14,13 @@ pub fn not_built_yet(page: &str) -> String {
     format!("Вкладка «{page}» ещё не реализована")
 }
 
+// Sidebar cards
+pub const CARD_CPU: &str = "ЦП";
+pub const CARD_MEMORY: &str = "Память";
+pub const CARD_DISK: &str = "Диск";
+pub const CARD_NETWORK: &str = "Сеть";
+pub const CARD_GPU: &str = "ГП";
+
 // Elevation
 pub const RUN_AS_ADMIN: &str = "Запустить как администратор";
 pub const ADMIN: &str = "Администратор";
