@@ -125,11 +125,21 @@ impl TaskHawk {
         })
         .detach();
 
-        // Redraw the status bar once a second even if the collector stalls, so a stall is shown.
+        // A stalled collector sends nothing, so nothing would redraw: tick once a second, but redraw only while the
+        // data is stale (the warning counts the seconds). Fresh data redraws on its own when a snapshot arrives.
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
-                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                let alive = this.update(cx, |this, cx| {
+                    if this
+                        .last
+                        .as_ref()
+                        .is_some_and(|s| is_stale(s.taken.elapsed()))
+                    {
+                        cx.notify();
+                    }
+                });
+                if alive.is_err() {
                     break;
                 }
             }
@@ -246,7 +256,7 @@ impl TaskHawk {
                     // the thread count is not collected yet
                     .child(text::threads_count(text::NO_VALUE));
                 let age = s.taken.elapsed();
-                right = if age > collector::INTERVAL * 3 {
+                right = if is_stale(age) {
                     right
                         .text_color(self.look.metrics.warm)
                         .child(text::stale_data(age.as_secs()))
@@ -352,10 +362,28 @@ impl Render for TaskHawk {
 }
 
 /// Memory in use as a share of physical memory, 0..=100.
+/// Three missed collections in a row: the numbers on screen are old.
+fn is_stale(age: Duration) -> bool {
+    age > collector::INTERVAL * 3
+}
+
 fn mem_share(s: &Snapshot) -> f32 {
     if s.mem_total == 0 {
         0.0
     } else {
         (s.mem_used as f64 / s.mem_total as f64 * 100.0) as f32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // not `super::*`: gpui's glob brings its own `test` macro, which shadows the built-in one
+    use super::{Duration, collector, is_stale};
+
+    #[test]
+    fn data_goes_stale_after_three_missed_collections() {
+        assert!(!is_stale(collector::INTERVAL * 3));
+        assert!(is_stale(collector::INTERVAL * 3 + Duration::from_millis(1)));
+        assert!(!is_stale(Duration::ZERO));
     }
 }
