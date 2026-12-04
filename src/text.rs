@@ -33,12 +33,13 @@ pub fn processes_count(n: usize) -> String {
     format!("Процессов: {n}")
 }
 
-pub fn cpu_total(value: &str) -> String {
-    format!("ЦП: {value}")
+pub fn threads_count(value: &str) -> String {
+    format!("Потоков: {value}")
 }
 
-pub fn memory_used_of(used: &str, total: &str) -> String {
-    format!("Память: {used} из {total}")
+/// taskhawk's own cost, shown so its frugality can be checked at a glance.
+pub fn own_usage(cpu: &str, memory: &str) -> String {
+    format!("taskhawk: {cpu} ЦП, {memory}")
 }
 
 pub fn stale_data(secs: u64) -> String {
@@ -63,8 +64,8 @@ pub const NO_VALUE: &str = "—";
 pub const SEARCH_PLACEHOLDER: &str = "Поиск по имени или PID";
 pub const MODE_LIST: &str = "Список";
 pub const MODE_TREE: &str = "Дерево";
-pub const MODE_APPS: &str = "По приложениям";
-pub const OPEN_LOCATION: &str = "Открыть расположение";
+pub const MODE_APPS: &str = "Приложения";
+pub const OPEN_LOCATION: &str = "Расположение";
 pub const OPEN_FILE_LOCATION: &str = "Открыть расположение файла";
 pub const END_TREE: &str = "Завершить дерево";
 pub const END_PROCESS_TREE: &str = "Завершить дерево процессов";

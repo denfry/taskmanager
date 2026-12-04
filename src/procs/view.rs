@@ -9,13 +9,15 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::table::{DataTable, TableEvent, TableState};
 use gpui_kit::component::{
-    Disableable as _, Icon, IconName, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
+    ActiveTheme as _, Disableable as _, Icon, IconName, Selectable as _, Sizable as _,
+    WindowExt as _, h_flex, v_flex,
 };
 use gpui_kit::*;
 
 use super::model::{RowKey, ViewMode, row_targets, tree_targets};
 use super::table::{ProcTable, sync_selection};
 use crate::icons::IconCache;
+use crate::look::Look;
 use crate::snapshot::{ProcKey, Snapshot};
 use crate::text;
 use crate::win::process::{KillReport, terminate_all};
@@ -33,6 +35,7 @@ pub struct ProcessesView {
     search: Entity<InputState>,
     focus: FocusHandle,
     elevated: bool,
+    look: Option<Look>,
     _subs: Vec<Subscription>,
 }
 
@@ -95,8 +98,20 @@ impl ProcessesView {
             search,
             focus: cx.focus_handle(),
             elevated,
+            look: None,
             _subs: subs,
         }
+    }
+
+    pub fn set_look(&mut self, look: &Look, cx: &mut Context<Self>) {
+        self.look = Some(*look);
+        let (palette, metrics) = (look.palette, look.metrics);
+        self.table.update(cx, |t, cx| {
+            t.delegate_mut().palette = palette;
+            t.delegate_mut().metrics = metrics;
+            cx.notify();
+        });
+        cx.notify();
     }
 
     pub fn apply(&mut self, snap: Arc<Snapshot>, cx: &mut Context<Self>) {
@@ -246,6 +261,7 @@ impl Render for ProcessesView {
         let has_selection = d.selected_row().is_some();
         let has_exe = d.selected_row().is_some_and(|r| r.exe.is_some());
 
+        let border = self.look.map_or(cx.theme().border, |l| l.palette.border);
         let mode_button = |id: &'static str, label: &'static str, m: ViewMode| {
             Button::new(id)
                 .label(label)
@@ -275,8 +291,13 @@ impl Render for ProcessesView {
                             .cleanable(true),
                     )
                     .child(
+                        // one segmented control: the three views are one choice, not three actions
                         h_flex()
-                            .gap_1()
+                            .gap_0p5()
+                            .p_0p5()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(border)
                             .child(mode_button("mode-list", text::MODE_LIST, ViewMode::List))
                             .child(mode_button("mode-tree", text::MODE_TREE, ViewMode::Tree))
                             .child(mode_button("mode-apps", text::MODE_APPS, ViewMode::Apps)),
@@ -304,7 +325,7 @@ impl Render for ProcessesView {
                     )
                     .child(
                         Button::new("end-task")
-                            .label(text::END_TASK)
+                            .label(text::END)
                             .small()
                             .danger()
                             .disabled(!has_selection)

@@ -8,10 +8,12 @@ use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use super::heat::{Heat, cpu_heat, disk_heat, mem_heat};
 use super::model::{Row, RowKey, Sort, SortKey, ViewState, build_rows};
 use super::view::{EndTask, EndTree, OpenLocation};
 use crate::format;
 use crate::icons::IconCache;
+use crate::look::palette::{MetricColors, Palette, metric_colors};
 use crate::snapshot::Snapshot;
 use crate::text;
 
@@ -68,6 +70,9 @@ pub struct ProcTable {
     /// The selected row by identity, so it stays selected while rows move between refreshes.
     pub selected: Option<RowKey>,
     pub icons: IconCache,
+    /// Set from the window's look (`ProcessesView::set_look`).
+    pub palette: Palette,
+    pub metrics: MetricColors,
 }
 
 impl ProcTable {
@@ -78,6 +83,8 @@ impl ProcTable {
             rows: Vec::new(),
             selected: None,
             icons,
+            palette: Palette::dark(None),
+            metrics: metric_colors(true),
         }
     }
 
@@ -107,6 +114,16 @@ impl ProcTable {
             }
         }
         self.rebuild();
+    }
+
+    fn heat(&self, r: &Row, col_ix: usize) -> Heat {
+        let mem_total = self.snap.as_ref().map_or(0, |s| s.mem_total);
+        match col_ix {
+            2 => cpu_heat(r.cpu),
+            3 => mem_heat(r.memory, mem_total),
+            4 => disk_heat(r.disk_bps),
+            _ => Heat::Normal,
+        }
     }
 
     fn cell_text(&self, row_ix: usize, col_ix: usize) -> String {
@@ -202,7 +219,20 @@ impl TableDelegate for ProcTable {
         cx: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
         if col_ix != 0 {
+            let heat = self
+                .rows
+                .get(row_ix)
+                .map_or(Heat::Normal, |r| self.heat(r, col_ix));
+            let color = match heat {
+                Heat::Normal => self.palette.text,
+                Heat::Warm => self.metrics.warm,
+                Heat::Hot => self.metrics.hot,
+            };
             return div()
+                .text_color(color)
+                .when(heat == Heat::Hot, |el| el.font_weight(FontWeight::SEMIBOLD))
+                // tabular digits: numbers in a column line up and don't jiggle as they change
+                .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
                 .child(self.cell_text(row_ix, col_ix))
                 .into_any_element();
         }
@@ -255,9 +285,25 @@ impl TableDelegate for ProcTable {
                 .into_any_element(),
         };
 
+        let selected = self.selected.as_ref() == Some(&row.key);
+        let accent = self.palette.accent;
         h_flex()
+            .relative()
             .gap_1p5()
             .pl(px(row.depth as f32 * 16.0))
+            // rustyfiles' selection pill at the left edge of the selected row
+            .when(selected, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .left(px(-6.))
+                        .top(px(5.))
+                        .bottom(px(5.))
+                        .w(px(3.))
+                        .rounded(px(1.5))
+                        .bg(accent),
+                )
+            })
             .overflow_hidden()
             .child(toggle)
             .child(picture)

@@ -7,7 +7,7 @@ use std::time::Duration;
 use futures::StreamExt as _;
 use gpui_kit::component::TitleBar;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::collector;
@@ -102,6 +102,7 @@ impl TaskHawk {
 
         let elevated = crate::win::shell::is_elevated();
         let processes = cx.new(|cx| ProcessesView::new(elevated, window, cx));
+        processes.update(cx, |p, cx| p.set_look(&look, cx));
 
         let mut snapshots = collector::spawn();
         cx.spawn(async move |this, cx| {
@@ -148,6 +149,7 @@ impl TaskHawk {
         if next != self.look {
             self.look = next;
             look::apply(&next, window, cx);
+            self.processes.update(cx, |p, cx| p.set_look(&next, cx));
             cx.notify();
         }
     }
@@ -213,34 +215,32 @@ impl TaskHawk {
         .detach();
     }
 
-    fn status_bar(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
-        let (muted, warning) = (theme.muted_foreground, theme.warning);
+    fn status_bar(&self) -> AnyElement {
+        let p = self.look.palette;
         let mut left = h_flex().gap_4();
+        let mut right = h_flex().text_color(p.text_tertiary);
         match &self.last {
             None => left = left.child(text::COLLECTING),
             Some(s) => {
                 left = left
                     .child(text::processes_count(s.procs.len()))
-                    .child(text::cpu_total(&format::percent(s.cpu_total)))
-                    .child(text::memory_used_of(
-                        &format::bytes(s.mem_used),
-                        &format::bytes(s.mem_total),
-                    ));
+                    // the thread count is not collected yet
+                    .child(text::threads_count(text::NO_VALUE));
                 let age = s.taken.elapsed();
-                if age > collector::INTERVAL * 3 {
-                    left = left.child(
-                        div()
-                            .text_color(warning)
-                            .child(text::stale_data(age.as_secs())),
-                    );
+                right = if age > collector::INTERVAL * 3 {
+                    right
+                        .text_color(self.look.metrics.warm)
+                        .child(text::stale_data(age.as_secs()))
                 } else {
-                    left = left.child(
-                        div()
-                            .text_color(muted)
-                            .child(text::collect_time(s.collect_ms)),
-                    );
-                }
+                    let own = s.procs.iter().find(|p| p.pid == std::process::id());
+                    let usage = own.map(|o| {
+                        text::own_usage(&format::percent(o.cpu), &format::bytes(o.memory))
+                    });
+                    right.child(match usage {
+                        Some(u) => format!("{} · {u}", text::collect_time(s.collect_ms)),
+                        None => text::collect_time(s.collect_ms),
+                    })
+                };
             }
         }
         h_flex()
@@ -248,9 +248,12 @@ impl TaskHawk {
             .py_1()
             .gap_4()
             .border_t_1()
-            .border_color(theme.border)
+            .border_color(p.divider)
             .text_xs()
+            .text_color(p.text_secondary)
             .child(left)
+            .child(div().flex_1())
+            .child(right)
             .into_any_element()
     }
 }
@@ -279,7 +282,7 @@ impl Render for TaskHawk {
             &look,
             cx,
         );
-        let status = self.status_bar(cx);
+        let status = self.status_bar();
         v_flex()
             .size_full()
             .bg(p.window_bg)
