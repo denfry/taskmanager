@@ -45,6 +45,16 @@ pub fn rate(bps: u64) -> String {
     }
 }
 
+/// Memory as the Performance page heads it: "9,2 / 13,9 ГБ".
+pub fn used_of_total(used: u64, total: u64) -> String {
+    comma(format!(
+        "{:.1} / {:.1} {}",
+        used as f64 / GB,
+        total as f64 / GB,
+        text::UNIT_GB
+    ))
+}
+
 pub fn percent(p: f32) -> String {
     comma(format!("{:.1} %", p))
 }
@@ -66,6 +76,16 @@ mod tests {
         assert_eq!(rate(0), "0 МБ/с");
         assert_eq!(rate(10), "0,1 КБ/с");
         assert_eq!(rate(3 * 1024 * 1024), "3,0 МБ/с");
+    }
+
+    #[test]
+    fn used_of_total_in_gigabytes() {
+        let gb = 1024 * 1024 * 1024;
+        assert_eq!(
+            used_of_total(9 * gb + gb / 5, 14 * gb - gb / 10),
+            "9,2 / 13,9 ГБ"
+        );
+        assert_eq!(used_of_total(0, 0), "0,0 / 0,0 ГБ");
     }
 
     #[test]

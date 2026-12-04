@@ -21,6 +21,24 @@ pub const CARD_DISK: &str = "Диск";
 pub const CARD_NETWORK: &str = "Сеть";
 pub const CARD_GPU: &str = "ГП";
 
+// Performance page
+pub const NO_DATA: &str = "Нет данных";
+pub const CPU_FREQUENCY: &str = "Частота";
+pub const UPTIME: &str = "Время работы";
+pub const MEM_IN_USE: &str = "Используется";
+pub const MEM_AVAILABLE: &str = "Доступно";
+pub const MEM_COMMITTED: &str = "Выделено";
+pub const MEM_CACHED: &str = "Кэшировано";
+
+pub fn detail(label: &str, value: &str) -> String {
+    format!("{label}: {value}")
+}
+
+/// A chart point's age in the tooltip: "−12 с".
+pub fn seconds_ago(n: usize) -> String {
+    format!("−{n} с")
+}
+
 // Elevation
 pub const RUN_AS_ADMIN: &str = "Запустить как администратор";
 pub const ADMIN: &str = "Администратор";

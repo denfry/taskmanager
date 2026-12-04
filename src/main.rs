@@ -11,6 +11,7 @@ mod format;
 mod history;
 mod icons;
 mod look;
+mod perf;
 mod procs;
 mod sidebar;
 mod snapshot;
@@ -30,6 +31,7 @@ fn main() {
         .run(|cx| {
             gpui_kit::init(cx);
             procs::view::bind_keys(cx);
+            perf::bind_keys(cx);
             cx.on_window_closed(|cx, _| cx.quit()).detach();
 
             let bounds = Bounds::centered(None, size(px(1180.), px(760.)), cx);

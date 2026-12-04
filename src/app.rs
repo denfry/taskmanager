@@ -15,6 +15,7 @@ use crate::format;
 use crate::history::History;
 use crate::look::palette::hex;
 use crate::look::{self, Look, Sources};
+use crate::perf::{self, PerfState};
 use crate::procs::view::ProcessesView;
 use crate::sidebar::{self, Card, SidebarState};
 use crate::snapshot::Snapshot;
@@ -75,6 +76,9 @@ pub struct TaskHawk {
     sources: Sources,
     cpu: History,
     mem: History,
+    /// The Performance panel shown open (full width, with details).
+    expanded: Option<Device>,
+    perf_focus: FocusHandle,
 }
 
 impl TaskHawk {
@@ -141,6 +145,8 @@ impl TaskHawk {
             sources,
             cpu: History::new(),
             mem: History::new(),
+            expanded: None,
+            perf_focus: cx.focus_handle(),
         }
     }
 
@@ -160,8 +166,21 @@ impl TaskHawk {
     }
 
     /// A sidebar card was clicked: its device on the Performance page.
-    pub fn open_device(&mut self, _device: Device, cx: &mut Context<Self>) {
+    pub fn open_device(&mut self, device: Device, cx: &mut Context<Self>) {
+        self.expanded = Some(device);
         self.open(Page::Performance, cx);
+    }
+
+    pub fn toggle_panel(&mut self, device: Device, window: &mut Window, cx: &mut Context<Self>) {
+        self.expanded = (self.expanded != Some(device)).then_some(device);
+        // Esc closes the open panel: the page needs the keyboard focus for that
+        window.focus(&self.perf_focus, cx);
+        cx.notify();
+    }
+
+    pub fn collapse_panel(&mut self, cx: &mut Context<Self>) {
+        self.expanded = None;
+        cx.notify();
     }
 
     fn cards(&self) -> Vec<Card> {
@@ -264,6 +283,18 @@ impl Render for TaskHawk {
         let p = look.palette;
         let page = match self.page {
             Page::Processes => self.processes.clone().into_any_element(),
+            // built only while open: a hidden page does no work
+            Page::Performance => perf::render(
+                PerfState {
+                    cpu: &self.cpu,
+                    mem: &self.mem,
+                    snap: self.last.as_deref(),
+                    expanded: self.expanded,
+                },
+                &look,
+                &self.perf_focus.clone(),
+                cx,
+            ),
             other => div()
                 .size_full()
                 .flex()
