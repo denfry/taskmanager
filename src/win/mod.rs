@@ -3,4 +3,5 @@
 
 pub mod icons;
 pub mod process;
+pub mod registry;
 pub mod shell;

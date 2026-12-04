@@ -14,7 +14,6 @@ mod snapshot;
 mod text;
 mod win;
 
-use gpui_kit::component::theme::{Theme, ThemeMode};
 use gpui_kit::*;
 
 fn main() {
@@ -22,7 +21,6 @@ fn main() {
 
     gpui_kit::application().run(|cx| {
         gpui_kit::init(cx);
-        Theme::change(ThemeMode::Dark, None, cx);
         procs::view::bind_keys(cx);
         cx.on_window_closed(|cx, _| cx.quit()).detach();
 

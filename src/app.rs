@@ -14,6 +14,7 @@ use gpui_kit::*;
 
 use crate::collector;
 use crate::format;
+use crate::look::{self, Look, Sources};
 use crate::procs::view::ProcessesView;
 use crate::snapshot::Snapshot;
 use crate::text;
@@ -30,10 +31,33 @@ pub struct TaskHawk {
     processes: Entity<ProcessesView>,
     last: Option<Arc<Snapshot>>,
     elevated: bool,
+    look: Look,
+    sources: Sources,
 }
 
 impl TaskHawk {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // the look first: the components created below read gpui-kit's theme
+        let sources = Sources::default();
+        let look = look::resolve(&sources, look::is_dark(window.appearance()));
+        look::apply(&look, window, cx);
+
+        let mut look_sources = look::watch::watch();
+        cx.spawn_in(window, async move |this, cx| {
+            while let Some(sources) = look_sources.next().await {
+                let alive = this.update_in(cx, |this, window, cx| {
+                    this.sources = sources;
+                    this.refresh_look(window, cx);
+                });
+                if alive.is_err() {
+                    break; // dropping the receiver stops the watcher
+                }
+            }
+        })
+        .detach();
+        cx.observe_window_appearance(window, |this, window, cx| this.refresh_look(window, cx))
+            .detach();
+
         let elevated = crate::win::shell::is_elevated();
         let processes = cx.new(|cx| ProcessesView::new(elevated, window, cx));
 
@@ -68,6 +92,17 @@ impl TaskHawk {
             processes,
             last: None,
             elevated,
+            look,
+            sources,
+        }
+    }
+
+    fn refresh_look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let next = look::resolve(&self.sources, look::is_dark(window.appearance()));
+        if next != self.look {
+            self.look = next;
+            look::apply(&next, window, cx);
+            cx.notify();
         }
     }
 
