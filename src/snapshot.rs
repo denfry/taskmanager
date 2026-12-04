@@ -1,0 +1,52 @@
+//! Immutable data the collector hands to the UI. The UI never queries the system itself:
+//! it only draws the latest snapshot it was given.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Instant;
+
+/// One process as seen by one collection pass.
+#[derive(Clone, Debug)]
+pub struct ProcInfo {
+    pub pid: u32,
+    pub parent: Option<u32>,
+    pub name: String,
+    pub exe: Option<Arc<PathBuf>>,
+    /// Process creation time, seconds since the Unix epoch. Together with the PID it identifies
+    /// a process: PIDs are reused, so actions check this before touching a PID.
+    pub start_time: u64,
+    /// Share of the whole machine, 0..=100 (not per core).
+    pub cpu: f32,
+    /// Working set, bytes.
+    pub memory: u64,
+    /// Disk read + write, bytes per second over the last interval.
+    pub disk_bps: u64,
+}
+
+impl ProcInfo {
+    pub fn key(&self) -> ProcKey {
+        ProcKey {
+            pid: self.pid,
+            start_time: self.start_time,
+        }
+    }
+}
+
+/// A process identity that survives PID reuse.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ProcKey {
+    pub pid: u32,
+    pub start_time: u64,
+}
+
+#[derive(Debug)]
+pub struct Snapshot {
+    pub taken: Instant,
+    pub procs: Vec<ProcInfo>,
+    /// Whole-machine CPU load, 0..=100.
+    pub cpu_total: f32,
+    pub mem_used: u64,
+    pub mem_total: u64,
+    /// How long the collection pass took: a slow system shows up here, not as a frozen window.
+    pub collect_ms: u32,
+}

@@ -1,0 +1,329 @@
+//! The «Процессы» tab: search, view mode, actions and the table.
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use futures::StreamExt as _;
+use gpui_kit::component::button::{Button, ButtonVariant, ButtonVariants as _};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::table::{DataTable, TableEvent, TableState};
+use gpui_kit::component::{
+    Disableable as _, Icon, IconName, Selectable as _, Sizable as _, WindowExt as _, h_flex, v_flex,
+};
+use gpui_kit::*;
+
+use super::model::{RowKey, ViewMode, row_targets, tree_targets};
+use super::table::{ProcTable, sync_selection};
+use crate::icons::IconCache;
+use crate::snapshot::{ProcKey, Snapshot};
+use crate::win::process::{KillReport, terminate_all};
+
+crate::actions!(taskhawk, [EndTask, EndTree, OpenLocation]);
+
+const CONTEXT: &str = "Processes";
+
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([KeyBinding::new("delete", EndTask, Some(CONTEXT))]);
+}
+
+pub struct ProcessesView {
+    table: Entity<TableState<ProcTable>>,
+    search: Entity<InputState>,
+    focus: FocusHandle,
+    elevated: bool,
+    _subs: Vec<Subscription>,
+}
+
+impl ProcessesView {
+    pub fn new(elevated: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (icons, mut icon_rx) = IconCache::new();
+        let table = cx.new(|cx| TableState::new(ProcTable::new(icons), window, cx).sortable(true));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск по имени или PID"));
+
+        let subs = vec![
+            cx.subscribe_in(&search, window, |this, input, ev: &InputEvent, _, cx| {
+                if matches!(ev, InputEvent::Change) {
+                    let filter = input.read(cx).value().trim().to_lowercase();
+                    this.update_table(cx, move |d| d.view.filter = filter);
+                }
+            }),
+            cx.subscribe(&table, |_, table, ev: &TableEvent, cx| match ev {
+                TableEvent::SelectRow(ix) => table.update(cx, |t, _| {
+                    let key = t.delegate().rows.get(*ix).map(|r| r.key.clone());
+                    t.delegate_mut().selected = key;
+                }),
+                // A right-clicked row becomes the selection, so the menu acts on what it shows.
+                TableEvent::RightClickedRow(Some(ix)) => table.update(cx, |t, cx| {
+                    if t.selected_row() != Some(*ix) {
+                        t.set_selected_row(*ix, cx);
+                    }
+                }),
+                TableEvent::DoubleClickedRow(ix) => table.update(cx, |t, cx| {
+                    if let Some(row) = t.delegate().rows.get(*ix).filter(|r| r.expandable) {
+                        let key = row.key.clone();
+                        t.delegate_mut().toggle(&key);
+                        sync_selection(t, cx);
+                        cx.notify();
+                    }
+                }),
+                TableEvent::ClearSelection => {
+                    table.update(cx, |t, _| t.delegate_mut().selected = None)
+                }
+                _ => {}
+            }),
+        ];
+
+        cx.spawn(async move |this, cx| {
+            while let Some((path, icon)) = icon_rx.next().await {
+                let alive = this.update(cx, |this, cx| {
+                    this.table.update(cx, |t, cx| {
+                        t.delegate_mut().icons.insert(path, icon);
+                        cx.notify();
+                    })
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+
+        Self {
+            table,
+            search,
+            focus: cx.focus_handle(),
+            elevated,
+            _subs: subs,
+        }
+    }
+
+    pub fn apply(&mut self, snap: Arc<Snapshot>, cx: &mut Context<Self>) {
+        self.update_table(cx, move |d| d.snap = Some(snap));
+    }
+
+    fn update_table(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut ProcTable)) {
+        self.table.update(cx, |t, cx| {
+            change(t.delegate_mut());
+            t.delegate_mut().rebuild();
+            sync_selection(t, cx);
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    fn set_mode(&mut self, mode: ViewMode, cx: &mut Context<Self>) {
+        self.update_table(cx, move |d| d.view.mode = mode);
+    }
+
+    /// The processes the selected row stands for and a name to show the user.
+    fn selection(&self, cx: &App) -> Option<(Arc<Snapshot>, RowKey, String)> {
+        let d = self.table.read(cx).delegate();
+        let row = d.selected_row()?;
+        Some((d.snap.clone()?, row.key.clone(), row.name.clone()))
+    }
+
+    fn end_task(&mut self, _: &EndTask, window: &mut Window, cx: &mut Context<Self>) {
+        self.confirm_end(false, window, cx);
+    }
+
+    fn end_tree(&mut self, _: &EndTree, window: &mut Window, cx: &mut Context<Self>) {
+        self.confirm_end(true, window, cx);
+    }
+
+    fn confirm_end(&mut self, tree: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((snap, key, name)) = self.selection(cx) else {
+            return;
+        };
+        let roots = row_targets(&snap, &key);
+        let targets: Vec<ProcKey> = if tree {
+            let mut seen = HashSet::new();
+            roots
+                .iter()
+                .flat_map(|r| tree_targets(&snap, *r))
+                .filter(|k| seen.insert(*k))
+                .collect()
+        } else {
+            roots
+        };
+        if targets.is_empty() {
+            window.push_notification(Notification::info(format!("«{name}» уже завершился")), cx);
+            return;
+        }
+
+        let title: SharedString = match (&key, tree) {
+            (RowKey::Proc(k), false) => format!("Завершить «{name}» (PID {})?", k.pid),
+            (_, false) => format!("Завершить все процессы «{name}» ({})?", targets.len()),
+            (_, true) => format!(
+                "Завершить «{name}» и дочерние процессы ({} всего)?",
+                targets.len()
+            ),
+        }
+        .into();
+        let this = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let this = this.clone();
+            let targets = targets.clone();
+            alert
+                .title(title.clone())
+                .description("Несохранённые данные в этих программах будут потеряны.")
+                .show_cancel(true)
+                .ok_text("Завершить")
+                .ok_variant(ButtonVariant::Danger)
+                .cancel_text("Отмена")
+                .on_ok(move |_, window, cx| {
+                    let _ = this.update(cx, |this, cx| this.end(targets.clone(), window, cx));
+                    true
+                })
+        });
+    }
+
+    fn end(&mut self, targets: Vec<ProcKey>, window: &mut Window, cx: &mut Context<Self>) {
+        let job = crate::blocking::run("taskhawk-end", move || terminate_all(&targets));
+        cx.spawn_in(window, async move |this, cx| {
+            let Some(report) = job.await else { return };
+            let _ = this.update_in(cx, |this, window, cx| this.report(report, window, cx));
+        })
+        .detach();
+    }
+
+    fn report(&mut self, report: KillReport, window: &mut Window, cx: &mut Context<Self>) {
+        let note = if report.failed.is_empty() {
+            if report.ended > 0 {
+                Notification::success(format!("Завершено процессов: {}", report.ended))
+            } else {
+                Notification::info("Процессы уже завершились")
+            }
+        } else {
+            let snap = self.table.read(cx).delegate().snap.clone();
+            let name_of = |k: &ProcKey| {
+                snap.as_ref()
+                    .and_then(|s| s.procs.iter().find(|p| p.key() == *k))
+                    .map(|p| p.name.clone())
+                    .unwrap_or_else(|| format!("PID {}", k.pid))
+            };
+            let (first, why) = &report.failed[0];
+            let mut msg = format!("Не удалось завершить «{}»: {why}.", name_of(first));
+            if report.failed.len() > 1 {
+                msg += &format!(" Ещё не завершено: {}.", report.failed.len() - 1);
+            }
+            if report.ended > 0 {
+                msg += &format!(" Завершено: {}.", report.ended);
+            }
+            if report.needs_admin() && !self.elevated {
+                msg +=
+                    " Перезапустите taskhawk от имени администратора (кнопка в строке состояния).";
+            }
+            Notification::error(msg)
+        };
+        window.push_notification(note, cx);
+    }
+
+    fn open_location(&mut self, _: &OpenLocation, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.table.read(cx).delegate().selected_row().cloned() else {
+            return;
+        };
+        let Some(exe) = row.exe else {
+            window.push_notification(
+                Notification::warning(format!("Путь к файлу «{}» недоступен: Windows не даёт его прочитать без прав администратора", row.name)),
+                cx,
+            );
+            return;
+        };
+        let job = crate::blocking::run("taskhawk-reveal", move || crate::win::shell::reveal(&exe));
+        cx.spawn_in(window, async move |_, cx| {
+            if let Some(Err(e)) = job.await {
+                let _ = cx.update(|window, cx| {
+                    window.push_notification(
+                        Notification::error(format!("Не удалось открыть Проводник: {e}")),
+                        cx,
+                    )
+                });
+            }
+        })
+        .detach();
+    }
+}
+
+impl Render for ProcessesView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let d = self.table.read(cx).delegate();
+        let mode = d.view.mode;
+        let has_selection = d.selected_row().is_some();
+        let has_exe = d.selected_row().is_some_and(|r| r.exe.is_some());
+
+        let mode_button = |id: &'static str, label: &'static str, m: ViewMode| {
+            Button::new(id)
+                .label(label)
+                .small()
+                .ghost()
+                .selected(mode == m)
+                .on_click(cx.listener(move |this, _, _, cx| this.set_mode(m, cx)))
+        };
+
+        v_flex()
+            .size_full()
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(Self::end_task))
+            .on_action(cx.listener(Self::end_tree))
+            .on_action(cx.listener(Self::open_location))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .px_3()
+                    .py_2()
+                    .child(
+                        Input::new(&self.search)
+                            .small()
+                            .w(px(280.))
+                            .prefix(Icon::new(IconName::Search).small())
+                            .cleanable(true),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_1()
+                            .child(mode_button("mode-list", "Список", ViewMode::List))
+                            .child(mode_button("mode-tree", "Дерево", ViewMode::Tree))
+                            .child(mode_button("mode-apps", "По приложениям", ViewMode::Apps)),
+                    )
+                    .child(div().flex_1())
+                    .child(
+                        Button::new("reveal")
+                            .label("Открыть расположение")
+                            .small()
+                            .ghost()
+                            .disabled(!has_exe)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_location(&OpenLocation, window, cx)
+                            })),
+                    )
+                    .child(
+                        Button::new("end-tree")
+                            .label("Завершить дерево")
+                            .small()
+                            .outline()
+                            .disabled(!has_selection)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.confirm_end(true, window, cx)
+                            })),
+                    )
+                    .child(
+                        Button::new("end-task")
+                            .label("Завершить задачу")
+                            .small()
+                            .danger()
+                            .disabled(!has_selection)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.confirm_end(false, window, cx)
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(DataTable::new(&self.table).stripe(true)),
+            )
+    }
+}

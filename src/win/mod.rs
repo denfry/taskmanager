@@ -1,0 +1,6 @@
+//! Windows-specific system access. Every function here may block on the system, so callers run
+//! them off the UI thread (see `crate::blocking`).
+
+pub mod icons;
+pub mod process;
+pub mod shell;
