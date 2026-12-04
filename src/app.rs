@@ -5,29 +5,58 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::StreamExt as _;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::TitleBar;
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::collector;
 use crate::format;
+use crate::look::palette::hex;
 use crate::look::{self, Look, Sources};
 use crate::procs::view::ProcessesView;
+use crate::sidebar::{self, SidebarState};
 use crate::snapshot::Snapshot;
 use crate::text;
 
-const TABS: [&str; 4] = [
-    text::TAB_PROCESSES,
-    text::TAB_PERFORMANCE,
-    text::TAB_STARTUP,
-    text::TAB_SERVICES,
-];
+/// The pages of the main area, in sidebar order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Processes,
+    Performance,
+    Startup,
+    Services,
+}
+
+impl Page {
+    pub const ALL: [Page; 4] = [
+        Page::Processes,
+        Page::Performance,
+        Page::Startup,
+        Page::Services,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Page::Processes => text::TAB_PROCESSES,
+            Page::Performance => text::TAB_PERFORMANCE,
+            Page::Startup => text::TAB_STARTUP,
+            Page::Services => text::TAB_SERVICES,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Page::Processes => "page-processes",
+            Page::Performance => "page-performance",
+            Page::Startup => "page-startup",
+            Page::Services => "page-services",
+        }
+    }
+}
 
 pub struct TaskHawk {
-    tab: usize,
+    page: Page,
     processes: Entity<ProcessesView>,
     last: Option<Arc<Snapshot>>,
     elevated: bool,
@@ -88,7 +117,7 @@ impl TaskHawk {
         .detach();
 
         Self {
-            tab: 0,
+            page: Page::Processes,
             processes,
             last: None,
             elevated,
@@ -106,7 +135,12 @@ impl TaskHawk {
         }
     }
 
-    fn relaunch_elevated(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn open(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.page = page;
+        cx.notify();
+    }
+
+    pub fn relaunch_elevated(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let job = crate::blocking::run("taskhawk-elevate", crate::win::shell::relaunch_elevated);
         cx.spawn_in(window, async move |_, cx| {
             let started = job.await.unwrap_or(false);
@@ -159,57 +193,67 @@ impl TaskHawk {
             .border_color(theme.border)
             .text_xs()
             .child(left)
-            .child(div().flex_1())
-            .when(!self.elevated, |el| {
-                el.child(
-                    Button::new("elevate")
-                        .label(text::RUN_AS_ADMIN)
-                        .xsmall()
-                        .ghost()
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.relaunch_elevated(window, cx)),
-                        ),
-                )
-            })
-            .when(self.elevated, |el| {
-                el.child(div().text_color(muted).child(text::ADMIN))
-            })
             .into_any_element()
     }
 }
 
 impl Render for TaskHawk {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let page = match self.tab {
-            0 => self.processes.clone().into_any_element(),
-            ix => div()
+        let look = self.look;
+        let p = look.palette;
+        let page = match self.page {
+            Page::Processes => self.processes.clone().into_any_element(),
+            other => div()
                 .size_full()
                 .flex()
                 .items_center()
                 .justify_center()
-                .text_color(cx.theme().muted_foreground)
-                .child(text::not_built_yet(TABS[ix]))
+                .text_color(p.text_secondary)
+                .child(text::not_built_yet(other.label()))
                 .into_any_element(),
         };
+        let sidebar = sidebar::render(
+            &SidebarState {
+                page: self.page,
+                elevated: self.elevated,
+            },
+            &look,
+            cx,
+        );
         let status = self.status_bar(cx);
         v_flex()
             .size_full()
-            .bg(cx.theme().background)
-            .text_color(cx.theme().foreground)
+            .bg(p.window_bg)
+            .text_color(p.text)
             .text_sm()
             .child(
-                div().px_2().child(
-                    TabBar::new("tabs")
-                        .underline()
-                        .selected_index(self.tab)
-                        .on_click(cx.listener(|this, ix: &usize, _, cx| {
-                            this.tab = *ix;
-                            cx.notify();
-                        }))
-                        .children(TABS.iter().map(|t| Tab::new().label(*t))),
+                TitleBar::new()
+                    .bg(p.titlebar_bg)
+                    .border_color(p.divider)
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .child(
+                                // the logo mark: a small blue-to-violet square, the CPU and Memory colours
+                                div().size(px(14.)).rounded(px(4.)).bg(linear_gradient(
+                                    135.,
+                                    linear_color_stop(hex(0x4f8cff), 0.),
+                                    linear_color_stop(hex(0xa46bff), 1.),
+                                )),
+                            )
+                            .child(div().text_sm().child(text::APP_NAME)),
+                    ),
+            )
+            .child(
+                h_flex().flex_1().min_h_0().child(sidebar).child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .bg(p.content_bg)
+                        .child(div().flex_1().min_h_0().child(page))
+                        .child(status),
                 ),
             )
-            .child(div().flex_1().min_h_0().child(page))
-            .child(status)
     }
 }

@@ -10,33 +10,41 @@ mod format;
 mod icons;
 mod look;
 mod procs;
+mod sidebar;
 mod snapshot;
 mod text;
 mod win;
 
+use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
 
-    gpui_kit::application().run(|cx| {
-        gpui_kit::init(cx);
-        procs::view::bind_keys(cx);
-        cx.on_window_closed(|cx, _| cx.quit()).detach();
+    // gpui-kit 0.9.0 registers no icons on its own; the full catalogue, as rustyfiles does (the shield is not in the
+    // default set). Icons are embedded in the exe and decoded only when drawn.
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::AllAssets)
+        .run(|cx| {
+            gpui_kit::init(cx);
+            procs::view::bind_keys(cx);
+            cx.on_window_closed(|cx, _| cx.quit()).detach();
 
-        let bounds = Bounds::centered(None, size(px(1180.), px(760.)), cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("taskhawk".into()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| app::TaskHawk::new(window, cx))
-        })
-        .expect("open the main window");
-        cx.activate(true);
-    });
+            let bounds = Bounds::centered(None, size(px(1180.), px(760.)), cx);
+            // gpui-kit's title bar draws the caption itself (in the palette's colours) and moves the window
+            let base = TitleBar::window_options();
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: base.titlebar.map(|t| TitlebarOptions {
+                    title: Some(text::APP_NAME.into()),
+                    ..t
+                }),
+                ..base
+            };
+            gpui_kit::open_window(options, cx, |window, cx| {
+                cx.new(|cx| app::TaskHawk::new(window, cx))
+            })
+            .expect("open the main window");
+            cx.activate(true);
+        });
 }

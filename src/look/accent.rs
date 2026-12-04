@@ -66,7 +66,7 @@ pub fn parse_hex(text: &str) -> Option<u32> {
         6 => u32::from_str_radix(t, 16).ok(),
         3 => {
             let d: Vec<u32> = t.chars().filter_map(|c| c.to_digit(16)).collect();
-            Some((d[0] * 17) << 16 | (d[1] * 17) << 8 | d[2] * 17)
+            Some(((d[0] * 17) << 16) | ((d[1] * 17) << 8) | (d[2] * 17))
         }
         _ => None,
     }

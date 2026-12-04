@@ -2,6 +2,8 @@
 //! (rustyfiles writes `t!("<Turkish>")` with English in `i18n_en.rs`; whether its add-ons must do the same is an open
 //! question for its maintainer, so the strings wait here until that is settled.)
 
+pub const APP_NAME: &str = "taskhawk";
+
 // Pages
 pub const TAB_PROCESSES: &str = "Процессы";
 pub const TAB_PERFORMANCE: &str = "Производительность";
@@ -13,7 +15,7 @@ pub fn not_built_yet(page: &str) -> String {
 }
 
 // Elevation
-pub const RUN_AS_ADMIN: &str = "Запустить от имени администратора";
+pub const RUN_AS_ADMIN: &str = "Запустить как администратор";
 pub const ADMIN: &str = "Администратор";
 pub const ELEVATION_CANCELLED: &str = "Запуск от имени администратора отменён";
 
@@ -68,7 +70,7 @@ pub const CANCEL: &str = "Отмена";
 pub const UNSAVED_DATA_LOST: &str = "Несохранённые данные в этих программах будут потеряны.";
 pub const ALREADY_ENDED_ALL: &str = "Процессы уже завершились";
 pub const RESTART_AS_ADMIN_HINT: &str =
-    " Перезапустите taskhawk от имени администратора (кнопка в строке состояния).";
+    " Перезапустите taskhawk от имени администратора (кнопка внизу боковой панели).";
 
 pub fn already_ended(name: &str) -> String {
     format!("«{name}» уже завершился")
