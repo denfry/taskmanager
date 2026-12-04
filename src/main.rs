@@ -7,6 +7,7 @@ mod app;
 mod blocking;
 mod collector;
 mod format;
+mod history;
 mod icons;
 mod look;
 mod procs;
