@@ -176,8 +176,10 @@ impl TaskHawk {
     }
 
     /// A sidebar card was clicked: its device on the Performance page.
-    pub fn open_device(&mut self, device: Device, cx: &mut Context<Self>) {
+    pub fn open_device(&mut self, device: Device, window: &mut Window, cx: &mut Context<Self>) {
         self.expanded = Some(device);
+        // so Esc closes the panel the card opened
+        window.focus(&self.perf_focus, cx);
         self.open(Page::Performance, cx);
     }
 
@@ -361,12 +363,12 @@ impl Render for TaskHawk {
     }
 }
 
-/// Memory in use as a share of physical memory, 0..=100.
 /// Three missed collections in a row: the numbers on screen are old.
 fn is_stale(age: Duration) -> bool {
     age > collector::INTERVAL * 3
 }
 
+/// Memory in use as a share of physical memory, 0..=100.
 fn mem_share(s: &Snapshot) -> f32 {
     if s.mem_total == 0 {
         0.0

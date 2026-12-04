@@ -7,8 +7,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::app::{Device, TaskHawk};
+use crate::chart::sparkline::sparkline;
 use crate::format;
-use crate::history::History;
+use crate::history::{History, POINTS};
 use crate::look::Look;
 use crate::snapshot::Snapshot;
 use crate::text;
@@ -98,28 +99,47 @@ fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
     ]
 }
 
+/// A second of history under the chart; `None` for the seconds before taskhawk started.
+type Point = (usize, Option<f32>);
+
+/// The minute as the chart's data: always `POINTS` long, padded on the left, so the newest second sits at the right
+/// edge from the start, as on the sidebar cards.
+fn padded(values: &[f32]) -> Vec<Point> {
+    let pad = POINTS.saturating_sub(values.len());
+    (0..POINTS)
+        .map(|i| (i, i.checked_sub(pad).and_then(|j| values.get(j).copied())))
+        .collect()
+}
+
+/// The curve is the own monotone sparkline: AreaChart's only smooth curve (natural) swings below 0 and above 100.
+/// An invisible AreaChart lies on top for the hover tooltip, its points on the same x positions.
 fn chart(device: Device, values: Vec<f32>, color: Hsla) -> AnyElement {
-    let n = values.len();
-    let data: Vec<(usize, f32)> = values.into_iter().enumerate().collect();
-    AreaChart::new(data)
+    let hover = AreaChart::new(padded(&values))
         .id(("perf-chart", device as usize))
         // the x labels are hidden; they name each point for the tooltip
-        .x(move |d: &(usize, f32)| SharedString::from(text::seconds_ago(n - 1 - d.0)))
-        .y(|d: &(usize, f32)| d.1)
-        // AreaChart's only smooth curve (natural) swings below 0 and above 100; with a point a second, straight
-        // segments read smooth enough and stay honest
+        .x(|d: &Point| SharedString::from(text::seconds_ago(POINTS - 1 - d.0)))
+        .y(|d: &Point| d.1.unwrap_or(0.0))
         .linear()
-        .stroke(color)
-        .fill(linear_gradient(
-            180.,
-            linear_color_stop(Hsla { a: 0.4, ..color }, 0.),
-            linear_color_stop(Hsla { a: 0.0, ..color }, 1.),
-        ))
+        .stroke(gpui_kit::transparent_black())
+        .fill(gpui_kit::transparent_black())
         .y_domain(0.0, 100.0)
         .x_axis(false)
         .grid(false)
         .appear(false)
-        .tooltip_value(|_, _, v| SharedString::from(format::percent(v as f32)))
+        .tooltip_value(|d: &Point, _, _| match d.1 {
+            Some(v) => SharedString::from(format::percent(v)),
+            None => SharedString::from(text::NO_VALUE),
+        });
+    div()
+        .relative()
+        .size_full()
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .child(sparkline(values, 100.0, color)),
+        )
+        .child(div().absolute().inset_0().child(hover))
         .into_any_element()
 }
 
@@ -159,6 +179,7 @@ fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskHawk>) -> A
             pal.border
         })
         .cursor_pointer()
+        .hover(|s| s.bg(pal.tile_hover))
         .child(
             h_flex()
                 .justify_between()
@@ -217,4 +238,26 @@ pub fn render(
         .p_2()
         .child(h_flex().flex_wrap().items_start().children(items))
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{POINTS, padded};
+
+    #[test]
+    fn a_short_history_is_padded_on_the_left() {
+        let p = padded(&[1.0, 2.0]);
+        assert_eq!(p.len(), POINTS);
+        assert_eq!(p[0], (0, None));
+        assert_eq!(p[POINTS - 2], (POINTS - 2, Some(1.0)));
+        assert_eq!(p[POINTS - 1], (POINTS - 1, Some(2.0)));
+    }
+
+    #[test]
+    fn a_full_history_is_kept_as_is() {
+        let full: Vec<f32> = (0..POINTS).map(|i| i as f32).collect();
+        let p = padded(&full);
+        assert!(p.iter().all(|(i, v)| *v == Some(*i as f32)));
+        assert!(padded(&[]).iter().all(|(_, v)| v.is_none()));
+    }
 }

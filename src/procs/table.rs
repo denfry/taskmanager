@@ -287,23 +287,11 @@ impl TableDelegate for ProcTable {
 
         let selected = self.selected.as_ref() == Some(&row.key);
         let accent = self.palette.accent;
-        h_flex()
-            .relative()
+        let content = h_flex()
+            .size_full()
+            .ml(px(6.))
             .gap_1p5()
             .pl(px(row.depth as f32 * 16.0))
-            // rustyfiles' selection pill at the left edge of the selected row
-            .when(selected, |el| {
-                el.child(
-                    div()
-                        .absolute()
-                        .left(px(-6.))
-                        .top(px(5.))
-                        .bottom(px(5.))
-                        .w(px(3.))
-                        .rounded(px(1.5))
-                        .bg(accent),
-                )
-            })
             .overflow_hidden()
             .child(toggle)
             .child(picture)
@@ -315,7 +303,25 @@ impl TableDelegate for ProcTable {
                         .text_color(muted)
                         .child(format!("({})", row.members)),
                 )
+            });
+        // rustyfiles' selection pill at the left edge of the selected row. It lives outside `content`, whose
+        // overflow_hidden would clip it.
+        div()
+            .relative()
+            .size_full()
+            .when(selected, |el| {
+                el.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(px(5.))
+                        .bottom(px(5.))
+                        .w(px(3.))
+                        .rounded(px(1.5))
+                        .bg(accent),
+                )
             })
+            .child(content)
             .into_any_element()
     }
 

@@ -2,7 +2,7 @@
 //! folder and Windows' accent every few seconds, so the UI thread never touches the disk or the registry; it sends
 //! the result only when something changed.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
@@ -43,11 +43,15 @@ pub fn next_sources(
 }
 
 fn mica_build(build: &str) -> bool {
-    build.trim().parse::<u32>().is_ok_and(|b| b >= 22000)
+    // the GPUI fork applies a system backdrop only from build 22621 (Windows 11 22H2); below that it ignores the
+    // request, and a translucent window would show black
+    build.trim().parse::<u32>().is_ok_and(|b| b >= 22621)
 }
 
 /// A file read only when its modification time changed, so a broken file is parsed (and logged) once, not every poll.
+/// Keyed by path too: two theme files can carry the same time (unpacked from one archive).
 struct Cached<T> {
+    path: Option<PathBuf>,
     stamp: Option<SystemTime>,
     value: Option<Result<T, String>>,
 }
@@ -55,6 +59,7 @@ struct Cached<T> {
 impl<T: Clone> Cached<T> {
     fn new() -> Self {
         Self {
+            path: None,
             stamp: None,
             value: None,
         }
@@ -70,6 +75,11 @@ impl<T: Clone> Cached<T> {
             self.value = None;
             return None;
         };
+        if self.path.as_deref() != Some(path) {
+            self.path = Some(path.to_path_buf());
+            self.stamp = None;
+            self.value = None;
+        }
         let stamp = match std::fs::metadata(path) {
             Ok(m) => m.modified().ok(),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -187,9 +197,33 @@ mod tests {
 
     #[test]
     fn build_number_decides_mica() {
-        assert!(mica_build("22000"));
+        // the GPUI fork sets the backdrop only from 22621 (Windows 11 22H2); 21H2 would get a see-through window
+        assert!(!mica_build("22000"));
+        assert!(mica_build("22621"));
         assert!(mica_build(" 26100 "));
         assert!(!mica_build("19045"));
         assert!(!mica_build("garbage"));
+    }
+
+    #[test]
+    fn another_file_with_the_same_time_is_read_anew() {
+        let dir = std::env::temp_dir().join(format!("taskhawk-cached-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.toml"), dir.join("b.toml"));
+        std::fs::write(&a, "nord").unwrap();
+        std::fs::write(&b, "dracula").unwrap();
+        let t = std::fs::metadata(&a).unwrap().modified().unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&b)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+
+        let mut cache = Cached::new();
+        let read = |s: &str| Ok::<_, String>(s.to_string());
+        assert_eq!(cache.get(Some(&a), read), Some(Ok("nord".into())));
+        assert_eq!(cache.get(Some(&b), read), Some(Ok("dracula".into())));
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

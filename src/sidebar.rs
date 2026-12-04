@@ -64,7 +64,7 @@ fn card(c: Card, look: &Look, cx: &mut Context<TaskHawk>) -> AnyElement {
         .child(div().h(px(26.)).when_some(c.chart, |el, (values, max)| {
             el.child(sparkline(values, max, c.color))
         }))
-        .on_click(cx.listener(move |this, _, _, cx| this.open_device(device, cx)))
+        .on_click(cx.listener(move |this, _, window, cx| this.open_device(device, window, cx)))
         .into_any_element()
 }
 
