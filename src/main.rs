@@ -8,6 +8,7 @@ mod blocking;
 mod collector;
 mod format;
 mod icons;
+mod look;
 mod procs;
 mod snapshot;
 mod text;
