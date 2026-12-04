@@ -16,8 +16,14 @@ use crate::collector;
 use crate::format;
 use crate::procs::view::ProcessesView;
 use crate::snapshot::Snapshot;
+use crate::text;
 
-const TABS: [&str; 4] = ["Процессы", "Производительность", "Автозагрузка", "Службы"];
+const TABS: [&str; 4] = [
+    text::TAB_PROCESSES,
+    text::TAB_PERFORMANCE,
+    text::TAB_STARTUP,
+    text::TAB_SERVICES,
+];
 
 pub struct TaskHawk {
     tab: usize,
@@ -73,10 +79,7 @@ impl TaskHawk {
                 if started {
                     cx.quit();
                 } else {
-                    window.push_notification(
-                        Notification::warning("Запуск от имени администратора отменён"),
-                        cx,
-                    );
+                    window.push_notification(Notification::warning(text::ELEVATION_CANCELLED), cx);
                 }
             });
         })
@@ -88,27 +91,27 @@ impl TaskHawk {
         let (muted, warning) = (theme.muted_foreground, theme.warning);
         let mut left = h_flex().gap_4();
         match &self.last {
-            None => left = left.child("Сбор данных…"),
+            None => left = left.child(text::COLLECTING),
             Some(s) => {
                 left = left
-                    .child(format!("Процессов: {}", s.procs.len()))
-                    .child(format!("ЦП: {}", format::percent(s.cpu_total)))
-                    .child(format!(
-                        "Память: {} из {}",
-                        format::bytes(s.mem_used),
-                        format::bytes(s.mem_total)
+                    .child(text::processes_count(s.procs.len()))
+                    .child(text::cpu_total(&format::percent(s.cpu_total)))
+                    .child(text::memory_used_of(
+                        &format::bytes(s.mem_used),
+                        &format::bytes(s.mem_total),
                     ));
                 let age = s.taken.elapsed();
                 if age > collector::INTERVAL * 3 {
-                    left = left.child(div().text_color(warning).child(format!(
-                        "Данные не обновлялись {} с: система отвечает медленно",
-                        age.as_secs()
-                    )));
+                    left = left.child(
+                        div()
+                            .text_color(warning)
+                            .child(text::stale_data(age.as_secs())),
+                    );
                 } else {
                     left = left.child(
                         div()
                             .text_color(muted)
-                            .child(format!("сбор {} мс", s.collect_ms)),
+                            .child(text::collect_time(s.collect_ms)),
                     );
                 }
             }
@@ -125,7 +128,7 @@ impl TaskHawk {
             .when(!self.elevated, |el| {
                 el.child(
                     Button::new("elevate")
-                        .label("Запустить от имени администратора")
+                        .label(text::RUN_AS_ADMIN)
                         .xsmall()
                         .ghost()
                         .on_click(
@@ -134,7 +137,7 @@ impl TaskHawk {
                 )
             })
             .when(self.elevated, |el| {
-                el.child(div().text_color(muted).child("Администратор"))
+                el.child(div().text_color(muted).child(text::ADMIN))
             })
             .into_any_element()
     }
@@ -150,7 +153,7 @@ impl Render for TaskHawk {
                 .items_center()
                 .justify_center()
                 .text_color(cx.theme().muted_foreground)
-                .child(format!("Вкладка «{}» ещё не реализована", TABS[ix]))
+                .child(text::not_built_yet(TABS[ix]))
                 .into_any_element(),
         };
         let status = self.status_bar(cx);

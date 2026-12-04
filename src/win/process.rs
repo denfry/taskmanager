@@ -30,16 +30,10 @@ pub enum KillError {
 impl fmt::Display for KillError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            KillError::Gone => f.write_str("процесс уже завершился"),
-            KillError::Reused => {
-                f.write_str("процесс уже завершился, его PID занят другим процессом")
-            }
-            KillError::AccessDenied => {
-                f.write_str("нет прав — нужен запуск от имени администратора")
-            }
-            KillError::Protected => {
-                f.write_str("системный процесс, его завершение остановит Windows")
-            }
+            KillError::Gone => f.write_str(crate::text::KILL_GONE),
+            KillError::Reused => f.write_str(crate::text::KILL_REUSED),
+            KillError::AccessDenied => f.write_str(crate::text::KILL_ACCESS_DENIED),
+            KillError::Protected => f.write_str(crate::text::KILL_PROTECTED),
             KillError::Other(e) => f.write_str(e),
         }
     }

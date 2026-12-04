@@ -17,6 +17,7 @@ use super::model::{RowKey, ViewMode, row_targets, tree_targets};
 use super::table::{ProcTable, sync_selection};
 use crate::icons::IconCache;
 use crate::snapshot::{ProcKey, Snapshot};
+use crate::text;
 use crate::win::process::{KillReport, terminate_all};
 
 crate::actions!(taskhawk, [EndTask, EndTree, OpenLocation]);
@@ -39,7 +40,7 @@ impl ProcessesView {
     pub fn new(elevated: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (icons, mut icon_rx) = IconCache::new();
         let table = cx.new(|cx| TableState::new(ProcTable::new(icons), window, cx).sortable(true));
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск по имени или PID"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(text::SEARCH_PLACEHOLDER));
 
         let subs = vec![
             cx.subscribe_in(&search, window, |this, input, ev: &InputEvent, _, cx| {
@@ -147,17 +148,14 @@ impl ProcessesView {
             roots
         };
         if targets.is_empty() {
-            window.push_notification(Notification::info(format!("«{name}» уже завершился")), cx);
+            window.push_notification(Notification::info(text::already_ended(&name)), cx);
             return;
         }
 
         let title: SharedString = match (&key, tree) {
-            (RowKey::Proc(k), false) => format!("Завершить «{name}» (PID {})?", k.pid),
-            (_, false) => format!("Завершить все процессы «{name}» ({})?", targets.len()),
-            (_, true) => format!(
-                "Завершить «{name}» и дочерние процессы ({} всего)?",
-                targets.len()
-            ),
+            (RowKey::Proc(k), false) => text::confirm_end_process(&name, k.pid),
+            (_, false) => text::confirm_end_app(&name, targets.len()),
+            (_, true) => text::confirm_end_tree(&name, targets.len()),
         }
         .into();
         let this = cx.entity().downgrade();
@@ -166,11 +164,11 @@ impl ProcessesView {
             let targets = targets.clone();
             alert
                 .title(title.clone())
-                .description("Несохранённые данные в этих программах будут потеряны.")
+                .description(text::UNSAVED_DATA_LOST)
                 .show_cancel(true)
-                .ok_text("Завершить")
+                .ok_text(text::END)
                 .ok_variant(ButtonVariant::Danger)
-                .cancel_text("Отмена")
+                .cancel_text(text::CANCEL)
                 .on_ok(move |_, window, cx| {
                     let _ = this.update(cx, |this, cx| this.end(targets.clone(), window, cx));
                     true
@@ -190,9 +188,9 @@ impl ProcessesView {
     fn report(&mut self, report: KillReport, window: &mut Window, cx: &mut Context<Self>) {
         let note = if report.failed.is_empty() {
             if report.ended > 0 {
-                Notification::success(format!("Завершено процессов: {}", report.ended))
+                Notification::success(text::ended_count(report.ended))
             } else {
-                Notification::info("Процессы уже завершились")
+                Notification::info(text::ALREADY_ENDED_ALL)
             }
         } else {
             let snap = self.table.read(cx).delegate().snap.clone();
@@ -200,19 +198,18 @@ impl ProcessesView {
                 snap.as_ref()
                     .and_then(|s| s.procs.iter().find(|p| p.key() == *k))
                     .map(|p| p.name.clone())
-                    .unwrap_or_else(|| format!("PID {}", k.pid))
+                    .unwrap_or_else(|| text::pid_label(k.pid))
             };
             let (first, why) = &report.failed[0];
-            let mut msg = format!("Не удалось завершить «{}»: {why}.", name_of(first));
+            let mut msg = text::could_not_end(&name_of(first), &why.to_string());
             if report.failed.len() > 1 {
-                msg += &format!(" Ещё не завершено: {}.", report.failed.len() - 1);
+                msg += &text::still_running(report.failed.len() - 1);
             }
             if report.ended > 0 {
-                msg += &format!(" Завершено: {}.", report.ended);
+                msg += &text::ended_too(report.ended);
             }
             if report.needs_admin() && !self.elevated {
-                msg +=
-                    " Перезапустите taskhawk от имени администратора (кнопка в строке состояния).";
+                msg += text::RESTART_AS_ADMIN_HINT;
             }
             Notification::error(msg)
         };
@@ -224,10 +221,7 @@ impl ProcessesView {
             return;
         };
         let Some(exe) = row.exe else {
-            window.push_notification(
-                Notification::warning(format!("Путь к файлу «{}» недоступен: Windows не даёт его прочитать без прав администратора", row.name)),
-                cx,
-            );
+            window.push_notification(Notification::warning(text::path_hidden(&row.name)), cx);
             return;
         };
         let job = crate::blocking::run("taskhawk-reveal", move || crate::win::shell::reveal(&exe));
@@ -235,7 +229,7 @@ impl ProcessesView {
             if let Some(Err(e)) = job.await {
                 let _ = cx.update(|window, cx| {
                     window.push_notification(
-                        Notification::error(format!("Не удалось открыть Проводник: {e}")),
+                        Notification::error(text::explorer_failed(&e.to_string())),
                         cx,
                     )
                 });
@@ -283,14 +277,14 @@ impl Render for ProcessesView {
                     .child(
                         h_flex()
                             .gap_1()
-                            .child(mode_button("mode-list", "Список", ViewMode::List))
-                            .child(mode_button("mode-tree", "Дерево", ViewMode::Tree))
-                            .child(mode_button("mode-apps", "По приложениям", ViewMode::Apps)),
+                            .child(mode_button("mode-list", text::MODE_LIST, ViewMode::List))
+                            .child(mode_button("mode-tree", text::MODE_TREE, ViewMode::Tree))
+                            .child(mode_button("mode-apps", text::MODE_APPS, ViewMode::Apps)),
                     )
                     .child(div().flex_1())
                     .child(
                         Button::new("reveal")
-                            .label("Открыть расположение")
+                            .label(text::OPEN_LOCATION)
                             .small()
                             .ghost()
                             .disabled(!has_exe)
@@ -300,7 +294,7 @@ impl Render for ProcessesView {
                     )
                     .child(
                         Button::new("end-tree")
-                            .label("Завершить дерево")
+                            .label(text::END_TREE)
                             .small()
                             .outline()
                             .disabled(!has_selection)
@@ -310,7 +304,7 @@ impl Render for ProcessesView {
                     )
                     .child(
                         Button::new("end-task")
-                            .label("Завершить задачу")
+                            .label(text::END_TASK)
                             .small()
                             .danger()
                             .disabled(!has_selection)

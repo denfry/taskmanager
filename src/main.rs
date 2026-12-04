@@ -10,6 +10,7 @@ mod format;
 mod icons;
 mod procs;
 mod snapshot;
+mod text;
 mod win;
 
 use gpui_kit::component::theme::{Theme, ThemeMode};

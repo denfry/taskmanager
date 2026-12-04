@@ -13,6 +13,7 @@ use super::view::{EndTask, EndTree, OpenLocation};
 use crate::format;
 use crate::icons::IconCache;
 use crate::snapshot::Snapshot;
+use crate::text;
 
 struct ColumnDef {
     key: &'static str,
@@ -24,37 +25,37 @@ struct ColumnDef {
 const COLUMNS: [ColumnDef; 6] = [
     ColumnDef {
         key: "name",
-        title: "Имя",
+        title: text::COL_NAME,
         width: 300.0,
         sort: Some(SortKey::Name),
     },
     ColumnDef {
         key: "pid",
-        title: "PID",
+        title: text::COL_PID,
         width: 80.0,
         sort: Some(SortKey::Pid),
     },
     ColumnDef {
         key: "cpu",
-        title: "ЦП",
+        title: text::COL_CPU,
         width: 90.0,
         sort: Some(SortKey::Cpu),
     },
     ColumnDef {
         key: "mem",
-        title: "Память",
+        title: text::COL_MEMORY,
         width: 110.0,
         sort: Some(SortKey::Memory),
     },
     ColumnDef {
         key: "disk",
-        title: "Диск",
+        title: text::COL_DISK,
         width: 110.0,
         sort: Some(SortKey::Disk),
     },
     ColumnDef {
         key: "net",
-        title: "Сеть",
+        title: text::COL_NETWORK,
         width: 100.0,
         sort: None,
     },
@@ -120,7 +121,7 @@ impl ProcTable {
             3 => format::bytes(r.memory),
             4 => format::rate(r.disk_bps),
             // Per-process network traffic needs an ETW session; it is not collected yet.
-            _ => "—".into(),
+            _ => text::NO_VALUE.into(),
         }
     }
 }
@@ -288,17 +289,13 @@ impl TableDelegate for ProcTable {
         };
         let group = matches!(row.key, RowKey::App(_));
         menu.menu(
-            if group {
-                "Завершить все процессы приложения"
-            } else {
-                "Завершить задачу"
-            },
+            if group { text::END_APP } else { text::END_TASK },
             Box::new(EndTask),
         )
-        .menu("Завершить дерево процессов", Box::new(EndTree))
+        .menu(text::END_PROCESS_TREE, Box::new(EndTree))
         .separator()
         .menu_with_disabled(
-            "Открыть расположение файла",
+            text::OPEN_FILE_LOCATION,
             Box::new(OpenLocation),
             row.exe.is_none(),
         )

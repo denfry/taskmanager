@@ -1,5 +1,7 @@
 //! Number formatting for the UI (Russian decimal comma, binary units as Task Manager shows them).
 
+use crate::text;
+
 const KB: f64 = 1024.0;
 const MB: f64 = KB * 1024.0;
 const GB: f64 = MB * 1024.0;
@@ -11,25 +13,35 @@ fn comma(s: String) -> String {
 pub fn bytes(n: u64) -> String {
     let v = n as f64;
     if v >= GB {
-        comma(format!("{:.2} ГБ", v / GB))
+        comma(format!("{:.2} {}", v / GB, text::UNIT_GB))
     } else if v >= MB {
-        comma(format!("{:.1} МБ", v / MB))
+        comma(format!("{:.1} {}", v / MB, text::UNIT_MB))
     } else if v >= KB {
-        format!("{:.0} КБ", v / KB)
+        format!("{:.0} {}", v / KB, text::UNIT_KB)
     } else {
-        format!("{n} Б")
+        format!("{n} {}", text::UNIT_B)
     }
 }
 
 pub fn rate(bps: u64) -> String {
     if bps == 0 {
-        return "0 МБ/с".into();
+        return format!("0 {}{}", text::UNIT_MB, text::PER_SECOND);
     }
     let v = bps as f64;
     if v >= MB {
-        comma(format!("{:.1} МБ/с", v / MB))
+        comma(format!(
+            "{:.1} {}{}",
+            v / MB,
+            text::UNIT_MB,
+            text::PER_SECOND
+        ))
     } else {
-        comma(format!("{:.1} КБ/с", (v / KB).max(0.1)))
+        comma(format!(
+            "{:.1} {}{}",
+            (v / KB).max(0.1),
+            text::UNIT_KB,
+            text::PER_SECOND
+        ))
     }
 }
 
