@@ -23,13 +23,41 @@ pub struct Bgra {
 }
 
 /// The icon to show for an executable: its own first icon, or the shell's icon for the file
-/// (the generic application icon for programs without one). A relative path such as
-/// `app.exe` names no real file and gets the generic icon for its extension.
+/// (the generic application icon for programs without one).
+///
+/// Only files on local fixed drives are opened. Any process can run from a network share or a
+/// device path; reading such a file would authenticate to that share (leaking the user's NTLM
+/// hash) and, when taskhawk is elevated, parse an untrusted file with admin rights. Those, and
+/// relative names such as `app.exe`, get the generic icon for the extension without touching
+/// any file.
 pub fn icon_for(path: &Path, px: u32) -> Option<Bgra> {
-    if path.is_absolute() {
+    if is_local_fixed(path) {
         exe_icon(path, px).or_else(|| shell_icon(path, false))
     } else {
-        shell_icon(path, true)
+        shell_icon(Path::new("app.exe"), true)
+    }
+}
+
+/// `X:\...` on a drive Windows reports as fixed. UNC, `\\?\`, `\\.\` and redirected drives
+/// (mapped network, removable, optical) are not.
+fn is_local_fixed(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    const DRIVE_FIXED: u32 = 3;
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return false;
+    };
+    let Prefix::Disk(letter) = prefix.kind() else {
+        return false;
+    };
+    if !path.is_absolute() {
+        return false;
+    }
+    let root: Vec<u16> = format!("{}:\\", letter as char)
+        .encode_utf16()
+        .chain(Some(0))
+        .collect();
+    unsafe {
+        windows::Win32::Storage::FileSystem::GetDriveTypeW(PCWSTR(root.as_ptr())) == DRIVE_FIXED
     }
 }
 
@@ -185,5 +213,25 @@ mod tests {
     #[test]
     fn a_missing_file_has_no_icon() {
         assert!(exe_icon(Path::new("C:\\does-not-exist\\nothing.exe"), 32).is_none());
+    }
+
+    #[test]
+    fn only_local_fixed_drive_paths_are_opened() {
+        let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
+        assert!(is_local_fixed(
+            &Path::new(&windir).join(r"System32\notepad.exe")
+        ));
+        for p in [
+            r"\\attacker\share\evil.exe",
+            r"\\?\UNC\attacker\share\evil.exe",
+            r"\\.\PhysicalDrive0",
+            r"\\?\C:\Windows\notepad.exe",
+            r"C:relative.exe",
+            "app.exe",
+        ] {
+            assert!(!is_local_fixed(Path::new(p)), "{p} must not be opened");
+        }
+        // A share still gets an icon, just the generic one, without touching the file.
+        assert!(icon_for(Path::new(r"\\attacker\share\evil.exe"), 32).is_some());
     }
 }
