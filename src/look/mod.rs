@@ -2,3 +2,5 @@
 
 pub mod accent;
 pub mod palette;
+pub mod rf_settings;
+pub mod theme_folder;

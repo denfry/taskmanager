@@ -14,6 +14,8 @@ sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 image = { version = "0.25", default-features = false }
 futures = "0.3"
 anyhow = "1"
+# reads rustyfiles' settings.toml and theme.toml (same major as rustyfiles)
+toml = "0.8"
 log = "0.4"
 env_logger = "0.11"
 

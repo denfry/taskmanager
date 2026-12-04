@@ -6325,6 +6325,7 @@ dependencies = [
  "image",
  "log",
  "sysinfo 0.37.2",
+ "toml 0.8.23",
  "windows 0.62.2",
 ]
 
