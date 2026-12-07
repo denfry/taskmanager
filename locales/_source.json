@@ -1,0 +1,392 @@
+[
+ {
+  "id": "bfea8d1b",
+  "key": "Task Manager",
+  "tr": "Task Manager",
+  "en": "Task Manager"
+ },
+ {
+  "id": "df5df2ba",
+  "key": "Processes",
+  "tr": "Processes",
+  "en": "Processes"
+ },
+ {
+  "id": "8f517045",
+  "key": "Performance",
+  "tr": "Performance",
+  "en": "Performance"
+ },
+ {
+  "id": "fd7ac1b2",
+  "key": "Startup apps",
+  "tr": "Startup apps",
+  "en": "Startup apps"
+ },
+ {
+  "id": "63b30055",
+  "key": "Services",
+  "tr": "Services",
+  "en": "Services"
+ },
+ {
+  "id": "eacd8b07",
+  "key": "The {page} page isn't built yet",
+  "tr": "The {page} page isn't built yet",
+  "en": "The {page} page isn't built yet"
+ },
+ {
+  "id": "3c2510a9",
+  "key": "CPU",
+  "tr": "CPU",
+  "en": "CPU"
+ },
+ {
+  "id": "58f879ce",
+  "key": "Memory",
+  "tr": "Memory",
+  "en": "Memory"
+ },
+ {
+  "id": "aeba40c4",
+  "key": "Disk",
+  "tr": "Disk",
+  "en": "Disk"
+ },
+ {
+  "id": "6974ad65",
+  "key": "Network",
+  "tr": "Network",
+  "en": "Network"
+ },
+ {
+  "id": "8a160835",
+  "key": "GPU",
+  "tr": "GPU",
+  "en": "GPU"
+ },
+ {
+  "id": "7abbaece",
+  "key": "No data",
+  "tr": "No data",
+  "en": "No data"
+ },
+ {
+  "id": "0a6b8020",
+  "key": "Speed",
+  "tr": "Speed",
+  "en": "Speed"
+ },
+ {
+  "id": "26dc13d9",
+  "key": "Up time",
+  "tr": "Up time",
+  "en": "Up time"
+ },
+ {
+  "id": "4773e11d",
+  "key": "In use",
+  "tr": "In use",
+  "en": "In use"
+ },
+ {
+  "id": "72402638",
+  "key": "Available",
+  "tr": "Available",
+  "en": "Available"
+ },
+ {
+  "id": "66aef439",
+  "key": "Committed",
+  "tr": "Committed",
+  "en": "Committed"
+ },
+ {
+  "id": "2c905533",
+  "key": "Cached",
+  "tr": "Cached",
+  "en": "Cached"
+ },
+ {
+  "id": "af0aa000",
+  "key": "−{n} s",
+  "tr": "−{n} s",
+  "en": "−{n} s"
+ },
+ {
+  "id": "853c44e3",
+  "key": "Run as administrator",
+  "tr": "Run as administrator",
+  "en": "Run as administrator"
+ },
+ {
+  "id": "b09bda2a",
+  "key": "Administrator",
+  "tr": "Administrator",
+  "en": "Administrator"
+ },
+ {
+  "id": "c9123c8f",
+  "key": "Running as administrator was cancelled",
+  "tr": "Running as administrator was cancelled",
+  "en": "Running as administrator was cancelled"
+ },
+ {
+  "id": "80368e83",
+  "key": "Collecting data…",
+  "tr": "Collecting data…",
+  "en": "Collecting data…"
+ },
+ {
+  "id": "cdbb6440",
+  "key": "Processes: {n}",
+  "tr": "Processes: {n}",
+  "en": "Processes: {n}"
+ },
+ {
+  "id": "3ff86164",
+  "key": "Threads: {n}",
+  "tr": "Threads: {n}",
+  "en": "Threads: {n}"
+ },
+ {
+  "id": "7686b8e8",
+  "key": "Task Manager: {cpu} CPU, {memory}",
+  "tr": "Task Manager: {cpu} CPU, {memory}",
+  "en": "Task Manager: {cpu} CPU, {memory}"
+ },
+ {
+  "id": "ebed144f",
+  "key": "No new data for {n} s: the system is responding slowly",
+  "tr": "No new data for {n} s: the system is responding slowly",
+  "en": "No new data for {n} s: the system is responding slowly"
+ },
+ {
+  "id": "d94486dd",
+  "key": "collected in {n} ms",
+  "tr": "collected in {n} ms",
+  "en": "collected in {n} ms"
+ },
+ {
+  "id": "0fe07306",
+  "key": "Name",
+  "tr": "Name",
+  "en": "Name"
+ },
+ {
+  "id": "e01590fa",
+  "key": "I/O",
+  "tr": "I/O",
+  "en": "I/O"
+ },
+ {
+  "id": "b8ba4df4",
+  "key": "Reads and writes per second through files, devices and pipes: not only the disk",
+  "tr": "Reads and writes per second through files, devices and pipes: not only the disk",
+  "en": "Reads and writes per second through files, devices and pipes: not only the disk"
+ },
+ {
+  "id": "14ffc1f7",
+  "key": "Search by name or PID",
+  "tr": "Search by name or PID",
+  "en": "Search by name or PID"
+ },
+ {
+  "id": "8d2937a1",
+  "key": "List",
+  "tr": "List",
+  "en": "List"
+ },
+ {
+  "id": "edb780f5",
+  "key": "Tree",
+  "tr": "Tree",
+  "en": "Tree"
+ },
+ {
+  "id": "53d91aad",
+  "key": "Apps",
+  "tr": "Apps",
+  "en": "Apps"
+ },
+ {
+  "id": "5bc08dc6",
+  "key": "Location",
+  "tr": "Location",
+  "en": "Location"
+ },
+ {
+  "id": "d1ea6ef8",
+  "key": "Open file location",
+  "tr": "Open file location",
+  "en": "Open file location"
+ },
+ {
+  "id": "11851962",
+  "key": "End tree",
+  "tr": "End tree",
+  "en": "End tree"
+ },
+ {
+  "id": "70694d41",
+  "key": "End process tree",
+  "tr": "End process tree",
+  "en": "End process tree"
+ },
+ {
+  "id": "26fa1683",
+  "key": "End task",
+  "tr": "End task",
+  "en": "End task"
+ },
+ {
+  "id": "8dba14e5",
+  "key": "End all of the app's processes",
+  "tr": "End all of the app's processes",
+  "en": "End all of the app's processes"
+ },
+ {
+  "id": "cf93764a",
+  "key": "End",
+  "tr": "End",
+  "en": "End"
+ },
+ {
+  "id": "35afca3b",
+  "key": "Cancel",
+  "tr": "Cancel",
+  "en": "Cancel"
+ },
+ {
+  "id": "cdfa6183",
+  "key": "Unsaved data in these programs will be lost.",
+  "tr": "Unsaved data in these programs will be lost.",
+  "en": "Unsaved data in these programs will be lost."
+ },
+ {
+  "id": "fe0ac5a5",
+  "key": "The processes have already ended",
+  "tr": "The processes have already ended",
+  "en": "The processes have already ended"
+ },
+ {
+  "id": "39f71584",
+  "key": "Restart Task Manager as administrator (the button at the bottom of the sidebar).",
+  "tr": "Restart Task Manager as administrator (the button at the bottom of the sidebar).",
+  "en": "Restart Task Manager as administrator (the button at the bottom of the sidebar)."
+ },
+ {
+  "id": "16b563a1",
+  "key": "“{name}” has already ended",
+  "tr": "“{name}” has already ended",
+  "en": "“{name}” has already ended"
+ },
+ {
+  "id": "61505c12",
+  "key": "End “{name}” (PID {pid})?",
+  "tr": "End “{name}” (PID {pid})?",
+  "en": "End “{name}” (PID {pid})?"
+ },
+ {
+  "id": "ccd41308",
+  "key": "End all {n} processes of “{name}”?",
+  "tr": "End all {n} processes of “{name}”?",
+  "en": "End all {n} processes of “{name}”?"
+ },
+ {
+  "id": "6718721a",
+  "key": "End “{name}” and its child processes ({n} in all)?",
+  "tr": "End “{name}” and its child processes ({n} in all)?",
+  "en": "End “{name}” and its child processes ({n} in all)?"
+ },
+ {
+  "id": "64800830",
+  "key": "Processes ended: {n}",
+  "tr": "Processes ended: {n}",
+  "en": "Processes ended: {n}"
+ },
+ {
+  "id": "36ea6aa6",
+  "key": "Could not end “{name}”: {why}.",
+  "tr": "Could not end “{name}”: {why}.",
+  "en": "Could not end “{name}”: {why}."
+ },
+ {
+  "id": "43e40a92",
+  "key": "Still running: {n}.",
+  "tr": "Still running: {n}.",
+  "en": "Still running: {n}."
+ },
+ {
+  "id": "1bcc61b3",
+  "key": "Ended: {n}.",
+  "tr": "Ended: {n}.",
+  "en": "Ended: {n}."
+ },
+ {
+  "id": "2c40586e",
+  "key": "The path of “{name}” is hidden: Windows doesn't let it be read without administrator rights",
+  "tr": "The path of “{name}” is hidden: Windows doesn't let it be read without administrator rights",
+  "en": "The path of “{name}” is hidden: Windows doesn't let it be read without administrator rights"
+ },
+ {
+  "id": "b5456ca5",
+  "key": "Could not open Explorer: {err}",
+  "tr": "Could not open Explorer: {err}",
+  "en": "Could not open Explorer: {err}"
+ },
+ {
+  "id": "acef80b5",
+  "key": "the process has already ended",
+  "tr": "the process has already ended",
+  "en": "the process has already ended"
+ },
+ {
+  "id": "ca823b46",
+  "key": "the process has already ended and its PID belongs to another process now",
+  "tr": "the process has already ended and its PID belongs to another process now",
+  "en": "the process has already ended and its PID belongs to another process now"
+ },
+ {
+  "id": "e2bf1cf8",
+  "key": "access denied: it needs administrator rights",
+  "tr": "access denied: it needs administrator rights",
+  "en": "access denied: it needs administrator rights"
+ },
+ {
+  "id": "bd6bd470",
+  "key": "a system process: ending it would stop Windows",
+  "tr": "a system process: ending it would stop Windows",
+  "en": "a system process: ending it would stop Windows"
+ },
+ {
+  "id": "c70bfb85",
+  "key": "B",
+  "tr": "B",
+  "en": "B"
+ },
+ {
+  "id": "24eeacd8",
+  "key": "KB",
+  "tr": "KB",
+  "en": "KB"
+ },
+ {
+  "id": "44dfd4ae",
+  "key": "MB",
+  "tr": "MB",
+  "en": "MB"
+ },
+ {
+  "id": "5cd0efec",
+  "key": "GB",
+  "tr": "GB",
+  "en": "GB"
+ },
+ {
+  "id": "5ed1fbd7",
+  "key": "/s",
+  "tr": "/s",
+  "en": "/s"
+ }
+]

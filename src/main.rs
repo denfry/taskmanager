@@ -4,11 +4,14 @@
 compile_error!("taskmanager is a Windows task manager");
 
 mod app;
+mod args;
 mod blocking;
 mod chart;
 mod collector;
 mod format;
 mod history;
+mod i18n;
+mod i18n_en;
 mod icons;
 mod look;
 mod perf;
@@ -23,6 +26,8 @@ use gpui_kit::*;
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
+    let args = args::parse(std::env::args().skip(1));
+    i18n::init(args.lang.as_deref());
 
     // gpui-kit 0.9.0 registers no icons on its own; the full catalogue, as rustyfiles does (the shield is not in the
     // default set). Icons are embedded in the exe and decoded only when drawn.
@@ -40,7 +45,7 @@ fn main() {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: base.titlebar.map(|t| TitlebarOptions {
-                    title: Some(text::APP_NAME.into()),
+                    title: Some(text::app_name().into()),
                     ..t
                 }),
                 ..base

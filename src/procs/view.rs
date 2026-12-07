@@ -43,7 +43,7 @@ impl ProcessesView {
     pub fn new(elevated: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (icons, mut icon_rx) = IconCache::new();
         let table = cx.new(|cx| TableState::new(ProcTable::new(icons), window, cx).sortable(true));
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder(text::SEARCH_PLACEHOLDER));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(text::search_placeholder()));
 
         let subs = vec![
             cx.subscribe_in(&search, window, |this, input, ev: &InputEvent, _, cx| {
@@ -179,11 +179,11 @@ impl ProcessesView {
             let targets = targets.clone();
             alert
                 .title(title.clone())
-                .description(text::UNSAVED_DATA_LOST)
+                .description(text::unsaved_data_lost())
                 .show_cancel(true)
-                .ok_text(text::END)
+                .ok_text(text::end())
                 .ok_variant(ButtonVariant::Danger)
-                .cancel_text(text::CANCEL)
+                .cancel_text(text::cancel())
                 .on_ok(move |_, window, cx| {
                     let _ = this.update(cx, |this, cx| this.end(targets.clone(), window, cx));
                     true
@@ -205,7 +205,7 @@ impl ProcessesView {
             if report.ended > 0 {
                 Notification::success(text::ended_count(report.ended))
             } else {
-                Notification::info(text::ALREADY_ENDED_ALL)
+                Notification::info(text::already_ended_all())
             }
         } else {
             let snap = self.table.read(cx).delegate().snap.clone();
@@ -218,13 +218,16 @@ impl ProcessesView {
             let (first, why) = &report.failed[0];
             let mut msg = text::could_not_end(&name_of(first), &why.to_string());
             if report.failed.len() > 1 {
+                msg += " ";
                 msg += &text::still_running(report.failed.len() - 1);
             }
             if report.ended > 0 {
+                msg += " ";
                 msg += &text::ended_too(report.ended);
             }
             if report.needs_admin() && !self.elevated {
-                msg += text::RESTART_AS_ADMIN_HINT;
+                msg += " ";
+                msg += text::restart_as_admin_hint();
             }
             Notification::error(msg)
         };
@@ -298,14 +301,14 @@ impl Render for ProcessesView {
                             .rounded_md()
                             .border_1()
                             .border_color(border)
-                            .child(mode_button("mode-list", text::MODE_LIST, ViewMode::List))
-                            .child(mode_button("mode-tree", text::MODE_TREE, ViewMode::Tree))
-                            .child(mode_button("mode-apps", text::MODE_APPS, ViewMode::Apps)),
+                            .child(mode_button("mode-list", text::mode_list(), ViewMode::List))
+                            .child(mode_button("mode-tree", text::mode_tree(), ViewMode::Tree))
+                            .child(mode_button("mode-apps", text::mode_apps(), ViewMode::Apps)),
                     )
                     .child(div().flex_1())
                     .child(
                         Button::new("reveal")
-                            .label(text::OPEN_LOCATION)
+                            .label(text::open_location())
                             .small()
                             .ghost()
                             .disabled(!has_exe)
@@ -315,7 +318,7 @@ impl Render for ProcessesView {
                     )
                     .child(
                         Button::new("end-tree")
-                            .label(text::END_TREE)
+                            .label(text::end_tree())
                             .small()
                             .outline()
                             .disabled(!has_selection)
@@ -325,7 +328,7 @@ impl Render for ProcessesView {
                     )
                     .child(
                         Button::new("end-task")
-                            .label(text::END)
+                            .label(text::end())
                             .small()
                             .danger()
                             .disabled(!has_selection)

@@ -116,7 +116,7 @@ pub fn render(state: SidebarState, look: &Look, cx: &mut Context<TaskManager>) -
             .py_2()
             .text_xs()
             .text_color(p.text_tertiary)
-            .child(text::ADMIN)
+            .child(text::admin())
             .into_any_element()
     } else {
         h_flex()
@@ -131,7 +131,7 @@ pub fn render(state: SidebarState, look: &Look, cx: &mut Context<TaskManager>) -
             .hover(|s| s.bg(p.hover))
             .child(Icon::new(IconName::Info).path("icons/shield.svg").small())
             // the label wraps instead of running past the narrow sidebar
-            .child(div().flex_1().min_w_0().child(text::RUN_AS_ADMIN))
+            .child(div().flex_1().min_w_0().child(text::run_as_admin()))
             .on_click(cx.listener(|this, _, window, cx| this.relaunch_elevated(window, cx)))
             .into_any_element()
     };

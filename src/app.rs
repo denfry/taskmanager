@@ -40,10 +40,10 @@ impl Page {
 
     pub fn label(self) -> &'static str {
         match self {
-            Page::Processes => text::TAB_PROCESSES,
-            Page::Performance => text::TAB_PERFORMANCE,
-            Page::Startup => text::TAB_STARTUP,
-            Page::Services => text::TAB_SERVICES,
+            Page::Processes => text::tab_processes(),
+            Page::Performance => text::tab_performance(),
+            Page::Startup => text::tab_startup(),
+            Page::Services => text::tab_services(),
         }
     }
 
@@ -212,22 +212,22 @@ impl TaskManager {
         vec![
             Card {
                 device: Device::Cpu,
-                label: text::CARD_CPU,
+                label: text::card_cpu(),
                 value: percent(&self.cpu),
                 color: m.cpu,
                 chart: Some((self.cpu.iter().collect(), 100.0)),
             },
             Card {
                 device: Device::Memory,
-                label: text::CARD_MEMORY,
+                label: text::card_memory(),
                 value: percent(&self.mem),
                 color: m.memory,
                 chart: Some((self.mem.iter().collect(), 100.0)),
             },
             // not collected yet: totals for disk and network, GPU load
-            none(Device::Disk, text::CARD_DISK, m.disk),
-            none(Device::Network, text::CARD_NETWORK, m.network),
-            none(Device::Gpu, text::CARD_GPU, m.gpu),
+            none(Device::Disk, text::card_disk(), m.disk),
+            none(Device::Network, text::card_network(), m.network),
+            none(Device::Gpu, text::card_gpu(), m.gpu),
         ]
     }
 
@@ -239,7 +239,7 @@ impl TaskManager {
                 if started {
                     cx.quit();
                 } else {
-                    window.push_notification(Notification::warning(text::ELEVATION_CANCELLED), cx);
+                    window.push_notification(Notification::warning(text::elevation_cancelled()), cx);
                 }
             });
         })
@@ -251,7 +251,7 @@ impl TaskManager {
         let mut left = h_flex().gap_4();
         let mut right = h_flex().text_color(p.text_tertiary);
         match &self.last {
-            None => left = left.child(text::COLLECTING),
+            None => left = left.child(text::collecting()),
             Some(s) => {
                 left = left
                     .child(text::processes_count(s.procs.len()))
@@ -345,7 +345,7 @@ impl Render for TaskManager {
                                     linear_color_stop(hex(0xa46bff), 1.),
                                 )),
                             )
-                            .child(div().text_sm().child(text::APP_NAME)),
+                            .child(div().text_sm().child(text::app_name())),
                     ),
             )
             .child(

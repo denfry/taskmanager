@@ -60,17 +60,17 @@ fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
             vec![
                 text::processes_count(snap.procs.len()),
                 text::threads_count(&snap.threads.to_string()),
-                text::detail(text::CPU_FREQUENCY, text::NO_VALUE),
-                text::detail(text::UPTIME, text::NO_VALUE),
+                text::detail(text::cpu_frequency(), text::NO_VALUE),
+                text::detail(text::uptime(), text::NO_VALUE),
             ],
             vec![
-                text::detail(text::MEM_IN_USE, &format::bytes(snap.mem_used)),
+                text::detail(text::mem_in_use(), &format::bytes(snap.mem_used)),
                 text::detail(
-                    text::MEM_AVAILABLE,
+                    text::mem_available(),
                     &format::bytes(snap.mem_total.saturating_sub(snap.mem_used)),
                 ),
-                text::detail(text::MEM_COMMITTED, text::NO_VALUE),
-                text::detail(text::MEM_CACHED, text::NO_VALUE),
+                text::detail(text::mem_committed(), text::NO_VALUE),
+                text::detail(text::mem_cached(), text::NO_VALUE),
             ],
         ),
         None => (text::NO_VALUE.into(), Vec::new(), Vec::new()),
@@ -78,7 +78,7 @@ fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
     vec![
         Panel {
             device: Device::Cpu,
-            label: text::CARD_CPU,
+            label: text::card_cpu(),
             value: percent(s.cpu),
             color: m.cpu,
             history: Some(s.cpu.iter().collect()),
@@ -86,16 +86,16 @@ fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
         },
         Panel {
             device: Device::Memory,
-            label: text::CARD_MEMORY,
+            label: text::card_memory(),
             value: memory,
             color: m.memory,
             history: Some(s.mem.iter().collect()),
             details: mem_details,
         },
         // not collected yet: totals for disk and network, GPU load
-        no_data(Device::Disk, text::CARD_DISK, m.disk),
-        no_data(Device::Network, text::CARD_NETWORK, m.network),
-        no_data(Device::Gpu, text::CARD_GPU, m.gpu),
+        no_data(Device::Disk, text::card_disk(), m.disk),
+        no_data(Device::Network, text::card_network(), m.network),
+        no_data(Device::Gpu, text::card_gpu(), m.gpu),
     ]
 }
 
@@ -163,7 +163,7 @@ fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskManager>) -
             .items_center()
             .justify_center()
             .text_color(pal.text_tertiary)
-            .child(text::NO_DATA)
+            .child(text::no_data())
             .into_any_element(),
     };
     v_flex()

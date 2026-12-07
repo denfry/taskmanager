@@ -20,7 +20,7 @@ use crate::text;
 
 struct ColumnDef {
     key: &'static str,
-    title: &'static str,
+    title: fn() -> &'static str,
     width: f32,
     sort: Option<SortKey>,
 }
@@ -28,37 +28,37 @@ struct ColumnDef {
 const COLUMNS: [ColumnDef; 6] = [
     ColumnDef {
         key: "name",
-        title: text::COL_NAME,
+        title: text::col_name,
         width: 300.0,
         sort: Some(SortKey::Name),
     },
     ColumnDef {
         key: "pid",
-        title: text::COL_PID,
+        title: text::col_pid,
         width: 80.0,
         sort: Some(SortKey::Pid),
     },
     ColumnDef {
         key: "cpu",
-        title: text::COL_CPU,
+        title: text::col_cpu,
         width: 90.0,
         sort: Some(SortKey::Cpu),
     },
     ColumnDef {
         key: "mem",
-        title: text::COL_MEMORY,
+        title: text::col_memory,
         width: 110.0,
         sort: Some(SortKey::Memory),
     },
     ColumnDef {
         key: "io",
-        title: text::COL_IO,
+        title: text::col_io,
         width: 110.0,
         sort: Some(SortKey::Io),
     },
     ColumnDef {
         key: "net",
-        title: text::COL_NETWORK,
+        title: text::col_network,
         width: 100.0,
         sort: None,
     },
@@ -181,7 +181,7 @@ impl TableDelegate for ProcTable {
 
     fn column(&self, col_ix: usize, _: &App) -> Column {
         let def = &COLUMNS[col_ix];
-        let mut col = Column::new(def.key, def.title).width(px(def.width));
+        let mut col = Column::new(def.key, (def.title)()).width(px(def.width));
         if col_ix > 0 {
             col = col.text_right();
         }
@@ -205,9 +205,9 @@ impl TableDelegate for ProcTable {
         div()
             .id(def.key)
             .size_full()
-            .child(def.title)
+            .child((def.title)())
             .when(def.sort == Some(SortKey::Io), |el| {
-                el.tooltip(|window, cx| Tooltip::new(text::COL_IO_TOOLTIP).build(window, cx))
+                el.tooltip(|window, cx| Tooltip::new(text::col_io_tooltip()).build(window, cx))
             })
     }
 
@@ -359,13 +359,13 @@ impl TableDelegate for ProcTable {
         };
         let group = matches!(row.key, RowKey::App(_));
         menu.menu(
-            if group { text::END_APP } else { text::END_TASK },
+            if group { text::end_app() } else { text::end_task() },
             Box::new(EndTask),
         )
-        .menu(text::END_PROCESS_TREE, Box::new(EndTree))
+        .menu(text::end_process_tree(), Box::new(EndTree))
         .separator()
         .menu_with_disabled(
-            text::OPEN_FILE_LOCATION,
+            text::open_file_location(),
             Box::new(OpenLocation),
             row.exe.is_none(),
         )

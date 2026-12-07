@@ -1,124 +1,213 @@
-//! Every string the interface shows, in one place, so taskmanager can be translated without hunting through the code.
-//! (rustyfiles writes `t!("<Turkish>")` with English in `i18n_en.rs`; whether its add-ons must do the same is an open
-//! question for its maintainer, so the strings wait here until that is settled.)
+//! Every string the interface shows, in one place. Each goes through `t!` (see `i18n.rs`); the keys are English and
+//! are listed in `i18n_en.rs` and `locales/_source.json` (a test checks the three agree).
 
-pub const APP_NAME: &str = "Task Manager";
+use crate::i18n::{fill, t};
+
+pub fn app_name() -> &'static str {
+    t!("Task Manager")
+}
 
 // Pages
-pub const TAB_PROCESSES: &str = "Процессы";
-pub const TAB_PERFORMANCE: &str = "Производительность";
-pub const TAB_STARTUP: &str = "Автозагрузка";
-pub const TAB_SERVICES: &str = "Службы";
+pub fn tab_processes() -> &'static str {
+    t!("Processes")
+}
+pub fn tab_performance() -> &'static str {
+    t!("Performance")
+}
+pub fn tab_startup() -> &'static str {
+    t!("Startup apps")
+}
+pub fn tab_services() -> &'static str {
+    t!("Services")
+}
 
 pub fn not_built_yet(page: &str) -> String {
-    format!("Вкладка «{page}» ещё не реализована")
+    fill(t!("The {page} page isn't built yet"), &[("page", page)])
 }
 
 // Sidebar cards
-pub const CARD_CPU: &str = "ЦП";
-pub const CARD_MEMORY: &str = "Память";
-pub const CARD_DISK: &str = "Диск";
-pub const CARD_NETWORK: &str = "Сеть";
-pub const CARD_GPU: &str = "ГП";
+pub fn card_cpu() -> &'static str {
+    t!("CPU")
+}
+pub fn card_memory() -> &'static str {
+    t!("Memory")
+}
+pub fn card_disk() -> &'static str {
+    t!("Disk")
+}
+pub fn card_network() -> &'static str {
+    t!("Network")
+}
+pub fn card_gpu() -> &'static str {
+    t!("GPU")
+}
 
 // Performance page
-pub const NO_DATA: &str = "Нет данных";
-pub const CPU_FREQUENCY: &str = "Частота";
-pub const UPTIME: &str = "Время работы";
-pub const MEM_IN_USE: &str = "Используется";
-pub const MEM_AVAILABLE: &str = "Доступно";
-pub const MEM_COMMITTED: &str = "Выделено";
-pub const MEM_CACHED: &str = "Кэшировано";
+pub fn no_data() -> &'static str {
+    t!("No data")
+}
+pub fn cpu_frequency() -> &'static str {
+    t!("Speed")
+}
+pub fn uptime() -> &'static str {
+    t!("Up time")
+}
+pub fn mem_in_use() -> &'static str {
+    t!("In use")
+}
+pub fn mem_available() -> &'static str {
+    t!("Available")
+}
+pub fn mem_committed() -> &'static str {
+    t!("Committed")
+}
+pub fn mem_cached() -> &'static str {
+    t!("Cached")
+}
 
 pub fn detail(label: &str, value: &str) -> String {
     format!("{label}: {value}")
 }
 
-/// A chart point's age in the tooltip: "−12 с".
+/// A chart point's age in the tooltip: "−12 s".
 pub fn seconds_ago(n: usize) -> String {
-    format!("−{n} с")
+    fill(t!("−{n} s"), &[("n", &n.to_string())])
 }
 
 // Elevation
-pub const RUN_AS_ADMIN: &str = "Запустить как администратор";
-pub const ADMIN: &str = "Администратор";
-pub const ELEVATION_CANCELLED: &str = "Запуск от имени администратора отменён";
+pub fn run_as_admin() -> &'static str {
+    t!("Run as administrator")
+}
+pub fn admin() -> &'static str {
+    t!("Administrator")
+}
+pub fn elevation_cancelled() -> &'static str {
+    t!("Running as administrator was cancelled")
+}
 
 // Status line
-pub const COLLECTING: &str = "Сбор данных…";
+pub fn collecting() -> &'static str {
+    t!("Collecting data…")
+}
 
 pub fn processes_count(n: usize) -> String {
-    format!("Процессов: {n}")
+    fill(t!("Processes: {n}"), &[("n", &n.to_string())])
 }
 
 pub fn threads_count(value: &str) -> String {
-    format!("Потоков: {value}")
+    fill(t!("Threads: {n}"), &[("n", value)])
 }
 
-/// taskmanager's own cost, shown so its frugality can be checked at a glance.
+/// The add-on's own cost, shown so its frugality can be checked at a glance.
 pub fn own_usage(cpu: &str, memory: &str) -> String {
-    format!("taskmanager: {cpu} ЦП, {memory}")
+    fill(t!("Task Manager: {cpu} CPU, {memory}"), &[("cpu", cpu), ("memory", memory)])
 }
 
 pub fn stale_data(secs: u64) -> String {
-    format!("Данные не обновлялись {secs} с: система отвечает медленно")
+    fill(t!("No new data for {n} s: the system is responding slowly"), &[("n", &secs.to_string())])
 }
 
 pub fn collect_time(ms: u32) -> String {
-    format!("сбор {ms} мс")
+    fill(t!("collected in {n} ms"), &[("n", &ms.to_string())])
 }
 
 // Processes table
-pub const COL_NAME: &str = "Имя";
-pub const COL_PID: &str = "PID";
-pub const COL_CPU: &str = "ЦП";
-pub const COL_MEMORY: &str = "Память";
-pub const COL_IO: &str = "I/O";
+pub fn col_name() -> &'static str {
+    t!("Name")
+}
+pub fn col_pid() -> &'static str {
+    "PID"
+}
+pub fn col_cpu() -> &'static str {
+    t!("CPU")
+}
+pub fn col_memory() -> &'static str {
+    t!("Memory")
+}
+pub fn col_io() -> &'static str {
+    t!("I/O")
+}
 /// The I/O column's header tooltip: the counters Windows keeps per process are not disk-only.
-pub const COL_IO_TOOLTIP: &str =
-    "Чтение и запись в секунду через файлы, устройства и каналы: не только диск";
-pub const COL_NETWORK: &str = "Сеть";
-/// A value taskmanager does not collect (yet): shown honestly instead of an invented number.
+pub fn col_io_tooltip() -> &'static str {
+    t!("Reads and writes per second through files, devices and pipes: not only the disk")
+}
+pub fn col_network() -> &'static str {
+    t!("Network")
+}
+/// A value the add-on does not collect (yet): shown honestly instead of an invented number.
 pub const NO_VALUE: &str = "—";
 
 // Processes toolbar and menus
-pub const SEARCH_PLACEHOLDER: &str = "Поиск по имени или PID";
-pub const MODE_LIST: &str = "Список";
-pub const MODE_TREE: &str = "Дерево";
-pub const MODE_APPS: &str = "Приложения";
-pub const OPEN_LOCATION: &str = "Расположение";
-pub const OPEN_FILE_LOCATION: &str = "Открыть расположение файла";
-pub const END_TREE: &str = "Завершить дерево";
-pub const END_PROCESS_TREE: &str = "Завершить дерево процессов";
-pub const END_TASK: &str = "Завершить задачу";
-pub const END_APP: &str = "Завершить все процессы приложения";
+pub fn search_placeholder() -> &'static str {
+    t!("Search by name or PID")
+}
+pub fn mode_list() -> &'static str {
+    t!("List")
+}
+pub fn mode_tree() -> &'static str {
+    t!("Tree")
+}
+pub fn mode_apps() -> &'static str {
+    t!("Apps")
+}
+pub fn open_location() -> &'static str {
+    t!("Location")
+}
+pub fn open_file_location() -> &'static str {
+    t!("Open file location")
+}
+pub fn end_tree() -> &'static str {
+    t!("End tree")
+}
+pub fn end_process_tree() -> &'static str {
+    t!("End process tree")
+}
+pub fn end_task() -> &'static str {
+    t!("End task")
+}
+pub fn end_app() -> &'static str {
+    t!("End all of the app's processes")
+}
 
 // Ending processes
-pub const END: &str = "Завершить";
-pub const CANCEL: &str = "Отмена";
-pub const UNSAVED_DATA_LOST: &str = "Несохранённые данные в этих программах будут потеряны.";
-pub const ALREADY_ENDED_ALL: &str = "Процессы уже завершились";
-pub const RESTART_AS_ADMIN_HINT: &str =
-    " Перезапустите taskmanager от имени администратора (кнопка внизу боковой панели).";
+pub fn end() -> &'static str {
+    t!("End")
+}
+pub fn cancel() -> &'static str {
+    t!("Cancel")
+}
+pub fn unsaved_data_lost() -> &'static str {
+    t!("Unsaved data in these programs will be lost.")
+}
+pub fn already_ended_all() -> &'static str {
+    t!("The processes have already ended")
+}
+/// Appended to a message after a space.
+pub fn restart_as_admin_hint() -> &'static str {
+    t!("Restart Task Manager as administrator (the button at the bottom of the sidebar).")
+}
 
 pub fn already_ended(name: &str) -> String {
-    format!("«{name}» уже завершился")
+    fill(t!("“{name}” has already ended"), &[("name", name)])
 }
 
 pub fn confirm_end_process(name: &str, pid: u32) -> String {
-    format!("Завершить «{name}» (PID {pid})?")
+    fill(t!("End “{name}” (PID {pid})?"), &[("name", name), ("pid", &pid.to_string())])
 }
 
 pub fn confirm_end_app(name: &str, count: usize) -> String {
-    format!("Завершить все процессы «{name}» ({count})?")
+    fill(t!("End all {n} processes of “{name}”?"), &[("name", name), ("n", &count.to_string())])
 }
 
 pub fn confirm_end_tree(name: &str, count: usize) -> String {
-    format!("Завершить «{name}» и дочерние процессы ({count} всего)?")
+    fill(
+        t!("End “{name}” and its child processes ({n} in all)?"),
+        &[("name", name), ("n", &count.to_string())],
+    )
 }
 
 pub fn ended_count(n: usize) -> String {
-    format!("Завершено процессов: {n}")
+    fill(t!("Processes ended: {n}"), &[("n", &n.to_string())])
 }
 
 pub fn pid_label(pid: u32) -> String {
@@ -126,37 +215,58 @@ pub fn pid_label(pid: u32) -> String {
 }
 
 pub fn could_not_end(name: &str, why: &str) -> String {
-    format!("Не удалось завершить «{name}»: {why}.")
+    fill(t!("Could not end “{name}”: {why}."), &[("name", name), ("why", why)])
 }
 
+/// Appended to a message after a space.
 pub fn still_running(n: usize) -> String {
-    format!(" Ещё не завершено: {n}.")
+    fill(t!("Still running: {n}."), &[("n", &n.to_string())])
 }
 
+/// Appended to a message after a space.
 pub fn ended_too(n: usize) -> String {
-    format!(" Завершено: {n}.")
+    fill(t!("Ended: {n}."), &[("n", &n.to_string())])
 }
 
 pub fn path_hidden(name: &str) -> String {
-    format!(
-        "Путь к файлу «{name}» недоступен: Windows не даёт его прочитать без прав администратора"
+    fill(
+        t!("The path of “{name}” is hidden: Windows doesn't let it be read without administrator rights"),
+        &[("name", name)],
     )
 }
 
 pub fn explorer_failed(err: &str) -> String {
-    format!("Не удалось открыть Проводник: {err}")
+    fill(t!("Could not open Explorer: {err}"), &[("err", err)])
 }
 
 // Why a process could not be ended
-pub const KILL_GONE: &str = "процесс уже завершился";
-pub const KILL_REUSED: &str = "процесс уже завершился, его PID занят другим процессом";
-pub const KILL_ACCESS_DENIED: &str = "нет прав — нужен запуск от имени администратора";
-pub const KILL_PROTECTED: &str = "системный процесс, его завершение остановит Windows";
+pub fn kill_gone() -> &'static str {
+    t!("the process has already ended")
+}
+pub fn kill_reused() -> &'static str {
+    t!("the process has already ended and its PID belongs to another process now")
+}
+pub fn kill_access_denied() -> &'static str {
+    t!("access denied: it needs administrator rights")
+}
+pub fn kill_protected() -> &'static str {
+    t!("a system process: ending it would stop Windows")
+}
 
 // Units
-pub const UNIT_B: &str = "Б";
-pub const UNIT_KB: &str = "КБ";
-pub const UNIT_MB: &str = "МБ";
-pub const UNIT_GB: &str = "ГБ";
-/// Appended to a size unit for a rate: "МБ" + "/с".
-pub const PER_SECOND: &str = "/с";
+pub fn unit_b() -> &'static str {
+    t!("B")
+}
+pub fn unit_kb() -> &'static str {
+    t!("KB")
+}
+pub fn unit_mb() -> &'static str {
+    t!("MB")
+}
+pub fn unit_gb() -> &'static str {
+    t!("GB")
+}
+/// Appended to a size unit for a rate: "MB" + "/s".
+pub fn per_second() -> &'static str {
+    t!("/s")
+}

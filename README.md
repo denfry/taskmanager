@@ -15,6 +15,16 @@ the previous look. On Windows 10 there is no Mica, so the window is opaque.
 The settings are found in `%APPDATA%\rustyfiles`. Set `RUSTYFILES_CONFIG_DIR` to point taskmanager (and a rustyfiles
 test copy) at another folder, so trying a theme never touches the real settings.
 
+## Language
+
+The texts are in rustyfiles' format, so its maintainer's translation tools work on them: `t!("key")` in `src/text.rs`,
+English in `src/i18n_en.rs`, every key with its FNV-1a id in `locales/_source.json`, and one `locales/<code>.json`
+(`{"<id>": "text"}`) per language. The keys are English for now; Turkish keys and the other languages are the
+maintainer's (gelenmedya/rustyfiles#1156). `locales/ru-RU.json` is there already.
+
+rustyfiles starts the add-on with `--lang <code>`, its own language setting (`system`, `tr`, `en`, `ru-RU`, ...).
+Without it, Windows' display language is used. A missing text falls back to English.
+
 ## How it stays responsive
 
 - **The collector** (`src/collector.rs`) is a thread of its own. Once a second it reads every process with one
@@ -52,7 +62,7 @@ The network column shows `—` for now. Per-process traffic needs an ETW session
 ## Performance tab
 
 Every device at once, each with its last 60 seconds as a chart. Click a panel (or its sidebar card) to open it full
-width with details; click again or press Esc to close it. Disk, network and GPU say «Нет данных» until their totals
+width with details; click again or press Esc to close it. Disk, network and GPU say "No data" until their totals
 are collected; so do CPU frequency, uptime, committed and cached memory.
 
 ## Cost

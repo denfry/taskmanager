@@ -31,10 +31,10 @@ pub enum KillError {
 impl fmt::Display for KillError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            KillError::Gone => f.write_str(crate::text::KILL_GONE),
-            KillError::Reused => f.write_str(crate::text::KILL_REUSED),
-            KillError::AccessDenied => f.write_str(crate::text::KILL_ACCESS_DENIED),
-            KillError::Protected => f.write_str(crate::text::KILL_PROTECTED),
+            KillError::Gone => f.write_str(crate::text::kill_gone()),
+            KillError::Reused => f.write_str(crate::text::kill_reused()),
+            KillError::AccessDenied => f.write_str(crate::text::kill_access_denied()),
+            KillError::Protected => f.write_str(crate::text::kill_protected()),
             KillError::Other(e) => f.write_str(e),
         }
     }
