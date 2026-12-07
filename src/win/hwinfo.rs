@@ -4,7 +4,13 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, IDXGIFactory1};
+use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE, IDXGIDevice, IDXGIFactory1};
+use windows::Win32::Storage::FileSystem::{
+    CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDriveTypeW, GetLogicalDrives, OPEN_EXISTING,
+};
+use windows::Win32::System::IO::DeviceIoControl;
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::core::{HSTRING, Interface as _};
 use windows::Win32::NetworkManagement::IpHelper::{
     GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST,
     GetAdaptersAddresses, IP_ADAPTER_ADDRESSES_LH,
@@ -25,6 +31,21 @@ pub struct Hardware {
     pub memory: Memory,
     pub gpus: Vec<Gpu>,
     pub network: Option<Network>,
+    pub disks: Vec<Disk>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Disk {
+    /// Windows' number for it: "Disk 0" in Disk Management and Task Manager.
+    pub number: u32,
+    pub model: Option<String>,
+    /// "SSD", "HDD", "SSD (NVMe)", "Removable"...
+    pub kind: Option<String>,
+    pub size: Option<u64>,
+    /// The drive letters of its volumes.
+    pub letters: Vec<char>,
+    /// Windows is on it.
+    pub system: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -56,6 +77,8 @@ pub struct Gpu {
     pub name: String,
     pub dedicated: u64,
     pub shared: u64,
+    /// The user-mode driver's version, "31.0.24033.1003".
+    pub driver: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -66,6 +89,9 @@ pub struct Network {
     pub adapter: String,
     pub ipv4: Option<Ipv4Addr>,
     pub ipv6: Option<Ipv6Addr>,
+    pub wireless: bool,
+    /// Bits per second the link was negotiated at.
+    pub link_speed: Option<u64>,
 }
 
 pub fn read() -> Hardware {
@@ -74,6 +100,7 @@ pub fn read() -> Hardware {
         memory: memory(),
         gpus: gpus(),
         network: network(),
+        disks: disks(),
     }
 }
 
@@ -223,10 +250,16 @@ fn gpus() -> Vec<Gpu> {
         let name = String::from_utf16_lossy(&desc.Description[..end]).trim().to_string();
         // one card is listed once per output it drives
         if !out.iter().any(|g| g.name == name) {
+            // the user-mode driver's version, packed as four 16-bit parts
+            let driver = unsafe { adapter.CheckInterfaceSupport(&IDXGIDevice::IID) }.ok().map(|v| {
+                let v = v as u64;
+                format!("{}.{}.{}.{}", v >> 48, (v >> 32) & 0xFFFF, (v >> 16) & 0xFFFF, v & 0xFFFF)
+            });
             out.push(Gpu {
                 name,
                 dedicated: desc.DedicatedVideoMemory as u64,
                 shared: desc.SharedSystemMemory as u64,
+                driver,
             });
         }
     }
@@ -267,6 +300,9 @@ fn network() -> Option<Network> {
         let mut net = Network {
             name: unsafe { a.FriendlyName.to_string() }.unwrap_or_default(),
             adapter: unsafe { a.Description.to_string() }.unwrap_or_default(),
+            wireless: a.IfType == 71,
+            // u64::MAX means unknown
+            link_speed: (a.TransmitLinkSpeed != 0 && a.TransmitLinkSpeed != u64::MAX).then_some(a.TransmitLinkSpeed),
             ..Network::default()
         };
         let mut addr = a.FirstUnicastAddress;
@@ -283,6 +319,170 @@ fn network() -> Option<Network> {
         best = Some((physical, net));
     }
     best.map(|(_, n)| n)
+}
+
+const IOCTL_STORAGE_QUERY_PROPERTY: u32 = 0x002D_1400;
+const IOCTL_DISK_GET_DRIVE_GEOMETRY_EX: u32 = 0x0007_00A0;
+const IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: u32 = 0x0056_0000;
+
+/// A device opened for queries only (no read or write right): enough for the IOCTLs here, and allowed unelevated.
+struct Device(HANDLE);
+
+impl Device {
+    fn open(path: &str) -> Option<Device> {
+        unsafe {
+            CreateFileW(
+                &HSTRING::from(path),
+                0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                None,
+                OPEN_EXISTING,
+                FILE_FLAGS_AND_ATTRIBUTES(0),
+                None,
+            )
+        }
+        .ok()
+        .map(Device)
+    }
+
+    /// One IOCTL; the bytes it wrote.
+    fn ioctl(&self, code: u32, input: &[u8], out_len: usize) -> Option<Vec<u8>> {
+        let mut out = vec![0u8; out_len];
+        let mut got = 0u32;
+        unsafe {
+            DeviceIoControl(
+                self.0,
+                code,
+                (!input.is_empty()).then_some(input.as_ptr().cast()),
+                input.len() as u32,
+                Some(out.as_mut_ptr().cast()),
+                out.len() as u32,
+                Some(&mut got),
+                None,
+            )
+        }
+        .ok()?;
+        out.truncate(got as usize);
+        Some(out)
+    }
+}
+
+impl Drop for Device {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = CloseHandle(self.0);
+        }
+    }
+}
+
+fn u32_at(b: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
+}
+
+fn u64_at(b: &[u8], at: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(b.get(at..at + 8)?.try_into().ok()?))
+}
+
+/// A zero-terminated ASCII string at an offset the descriptor gives (0: none).
+fn ascii_at(b: &[u8], offset: u32) -> Option<String> {
+    let rest = b.get(offset as usize..).filter(|_| offset != 0)?;
+    let end = rest.iter().position(|&c| c == 0).unwrap_or(rest.len());
+    let s = String::from_utf8_lossy(&rest[..end]).trim().to_string();
+    (!s.is_empty()).then_some(s)
+}
+
+/// STORAGE_PROPERTY_QUERY for a property id, standard query.
+fn property_query(id: u32) -> [u8; 12] {
+    let mut q = [0u8; 12];
+    q[..4].copy_from_slice(&id.to_le_bytes());
+    q
+}
+
+/// The model from a STORAGE_DEVICE_DESCRIPTOR: the product id, after the vendor when the product doesn't start with
+/// it ("Samsung SSD 980 1TB"; ATA disks leave the vendor empty).
+fn model_of(d: &[u8]) -> Option<String> {
+    let vendor = ascii_at(d, u32_at(d, 12)?);
+    let product = ascii_at(d, u32_at(d, 16)?)?;
+    Some(match vendor {
+        Some(v) if !product.to_lowercase().starts_with(&v.to_lowercase()) => format!("{v} {product}"),
+        _ => product,
+    })
+}
+
+/// Solid state or spinning, and the bus when it says more (NVMe, USB), as Task Manager writes it.
+fn kind_of(bus: u32, seek_penalty: Option<bool>, removable: bool) -> Option<String> {
+    let base = match seek_penalty {
+        Some(false) => "SSD",
+        Some(true) => "HDD",
+        None if removable => return Some("Removable".into()),
+        None => return None,
+    };
+    Some(match bus {
+        17 => format!("{base} (NVMe)"),
+        7 => format!("{base} (USB)"),
+        _ => base.to_string(),
+    })
+}
+
+fn disks() -> Vec<Disk> {
+    let system_letter = std::env::var("SystemDrive").ok().and_then(|s| s.chars().next()).map(|c| c.to_ascii_uppercase());
+    // which disk each drive letter's volume lies on
+    let mut letters: Vec<(char, Vec<u32>)> = Vec::new();
+    let mask = unsafe { GetLogicalDrives() };
+    for i in 0..26u32 {
+        if mask & (1 << i) == 0 {
+            continue;
+        }
+        let letter = (b'A' + i as u8) as char;
+        // DRIVE_REMOVABLE 2, DRIVE_FIXED 3: not network or optical drives
+        let t = unsafe { GetDriveTypeW(&HSTRING::from(format!("{letter}:\\"))) };
+        if t != 2 && t != 3 {
+            continue;
+        }
+        let Some(vol) = Device::open(&format!(r"\\.\{letter}:")) else {
+            continue;
+        };
+        // VOLUME_DISK_EXTENTS: a count, then 24-byte extents whose first field is the disk number
+        if let Some(b) = vol.ioctl(IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, &[], 8 + 24 * 8) {
+            let n = u32_at(&b, 0).unwrap_or(0) as usize;
+            let numbers = (0..n.min(8)).filter_map(|e| u32_at(&b, 8 + e * 24)).collect();
+            letters.push((letter, numbers));
+        }
+    }
+    let mut out = Vec::new();
+    let mut misses = 0;
+    for number in 0..64u32 {
+        let Some(dev) = Device::open(&format!(r"\\.\PhysicalDrive{number}")) else {
+            // numbers can have gaps (a disk taken out); stop after a run of empty ones
+            misses += 1;
+            if misses > 8 {
+                break;
+            }
+            continue;
+        };
+        misses = 0;
+        let desc = dev.ioctl(IOCTL_STORAGE_QUERY_PROPERTY, &property_query(0), 1024);
+        let seek = dev
+            .ioctl(IOCTL_STORAGE_QUERY_PROPERTY, &property_query(7), 12)
+            .and_then(|b| b.get(8).map(|&v| v != 0));
+        let size = dev.ioctl(IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, &[], 256).and_then(|b| u64_at(&b, 24));
+        let (model, bus, removable) = match &desc {
+            // STORAGE_DEVICE_DESCRIPTOR: RemovableMedia at 10, BusType at 28
+            Some(d) => (model_of(d), u32_at(d, 28).unwrap_or(0), d.get(10).is_some_and(|&r| r != 0)),
+            None => (None, 0, false),
+        };
+        let mut on_it: Vec<char> = letters.iter().filter(|(_, n)| n.contains(&number)).map(|(l, _)| *l).collect();
+        on_it.sort_unstable();
+        out.push(Disk {
+            number,
+            model,
+            kind: kind_of(bus, seek, removable),
+            size: size.filter(|&s| s > 0),
+            system: system_letter.is_some_and(|s| on_it.contains(&s)),
+            letters: on_it,
+        });
+    }
+    out
 }
 
 fn ip_of(sa: *const SOCKADDR) -> Option<IpAddr> {
@@ -309,8 +509,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn disk_kinds_read_as_task_manager_writes_them() {
+        assert_eq!(kind_of(17, Some(false), false).as_deref(), Some("SSD (NVMe)"));
+        assert_eq!(kind_of(11, Some(true), false).as_deref(), Some("HDD"));
+        assert_eq!(kind_of(7, None, true).as_deref(), Some("Removable"));
+        assert_eq!(kind_of(11, None, false), None);
+        // a descriptor: vendor at 40, product at 48
+        let mut d = vec![0u8; 64];
+        d[12..16].copy_from_slice(&40u32.to_le_bytes());
+        d[16..20].copy_from_slice(&48u32.to_le_bytes());
+        d[40..47].copy_from_slice(b"Samsung");
+        d[48..55].copy_from_slice(b"SSD 980");
+        assert_eq!(model_of(&d).as_deref(), Some("Samsung SSD 980"));
+        d[12..16].copy_from_slice(&0u32.to_le_bytes());
+        assert_eq!(model_of(&d).as_deref(), Some("SSD 980"));
+    }
+
+    #[test]
     fn this_machine_is_described() {
         let h = read();
+        assert!(h.disks.iter().any(|d| d.system && d.size.is_some()), "{:?}", h.disks);
         assert!(h.cpu.name.as_deref().is_some_and(|n| !n.is_empty()));
         assert!(h.cpu.cores >= 1 && h.cpu.logical >= h.cpu.cores && h.cpu.sockets >= 1);
         assert!(h.cpu.caches[1] > 0, "an L2 cache");

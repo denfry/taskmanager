@@ -48,7 +48,10 @@ fn subtitle(device: Device, hw: &Hardware) -> Option<String> {
     match device {
         Device::Cpu => hw.cpu.name.clone(),
         Device::Memory => hw.memory.installed.map(format::bytes),
-        Device::Disk => None,
+        Device::Disk => {
+            let models: Vec<&str> = hw.disks.iter().filter_map(|d| d.model.as_deref()).collect();
+            (!models.is_empty()).then(|| models.join(", "))
+        }
         Device::Network => hw.network.as_ref().map(|n| n.name.clone()),
         Device::Gpu => (!hw.gpus.is_empty()).then(|| hw.gpus.iter().map(|g| g.name.as_str()).collect::<Vec<_>>().join(", ")),
     }
@@ -90,16 +93,32 @@ fn hardware_details(device: Device, hw: &Hardware) -> Vec<String> {
             for g in &hw.gpus {
                 add(text::dedicated_gpu_memory(), Some(format::bytes(g.dedicated)));
                 add(text::shared_gpu_memory(), Some(format::bytes(g.shared)));
+                add(text::driver_version(), g.driver.clone());
             }
         }
         Device::Network => {
             if let Some(n) = &hw.network {
                 add(text::adapter(), Some(n.adapter.clone()));
+                add(text::connection_type(), Some(if n.wireless { "Wi-Fi" } else { "Ethernet" }.to_string()));
+                add(text::link_speed(), n.link_speed.map(format::bits));
                 add(text::ipv4_address(), n.ipv4.map(|a| a.to_string()));
                 add(text::ipv6_address(), n.ipv6.map(|a| a.to_string()));
             }
         }
-        Device::Disk => {}
+        Device::Disk => {
+            // one line per physical disk, as Task Manager has a panel per disk: "Disk 1 (C:)  Patriot M.2 P300 ·
+            // SSD (NVMe) · 238 GB · system disk"
+            for d in &hw.disks {
+                let mut parts: Vec<String> = Vec::new();
+                parts.extend(d.model.clone());
+                parts.extend(d.kind.clone());
+                parts.extend(d.size.map(format::bytes));
+                if d.system {
+                    parts.push(text::system_disk().to_string());
+                }
+                add(&text::disk_label(d.number, &d.letters), (!parts.is_empty()).then(|| parts.join(" · ")));
+            }
+        }
     }
     v
 }

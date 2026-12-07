@@ -106,6 +106,27 @@ pub fn dedicated_gpu_memory() -> &'static str {
 pub fn shared_gpu_memory() -> &'static str {
     t!("Shared GPU memory")
 }
+pub fn driver_version() -> &'static str {
+    t!("Driver version")
+}
+pub fn connection_type() -> &'static str {
+    t!("Connection type")
+}
+pub fn link_speed() -> &'static str {
+    t!("Link speed")
+}
+pub fn system_disk() -> &'static str {
+    t!("system disk")
+}
+/// "Disk 1 (C: D:)": Windows' number for a disk and the drive letters on it.
+pub fn disk_label(n: u32, letters: &[char]) -> String {
+    let base = fill(t!("Disk {n}"), &[("n", &n.to_string())]);
+    if letters.is_empty() {
+        return base;
+    }
+    let l: Vec<String> = letters.iter().map(|c| format!("{c}:")).collect();
+    format!("{base} ({})", l.join(" "))
+}
 pub fn adapter() -> &'static str {
     t!("Adapter")
 }

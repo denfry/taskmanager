@@ -546,6 +546,36 @@
   "en": "Shared GPU memory"
  },
  {
+  "id": "7e69cb7f",
+  "key": "Driver version",
+  "tr": "Driver version",
+  "en": "Driver version"
+ },
+ {
+  "id": "bb185583",
+  "key": "Connection type",
+  "tr": "Connection type",
+  "en": "Connection type"
+ },
+ {
+  "id": "5c0fdb16",
+  "key": "Link speed",
+  "tr": "Link speed",
+  "en": "Link speed"
+ },
+ {
+  "id": "bae961a9",
+  "key": "system disk",
+  "tr": "system disk",
+  "en": "system disk"
+ },
+ {
+  "id": "944b06f4",
+  "key": "Disk {n}",
+  "tr": "Disk {n}",
+  "en": "Disk {n}"
+ },
+ {
   "id": "1aefbf34",
   "key": "Adapter",
   "tr": "Adapter",

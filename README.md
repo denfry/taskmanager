@@ -95,8 +95,10 @@ needs two samples) shows "—"; a machine without GPU counters shows "No data" o
 Beside the charts the panels say what the machine is, as Task Manager does: the processor's name, base speed,
 sockets, cores, logical processors, virtualization and L1–L3 caches (registry, `GetLogicalProcessorInformationEx`);
 installed memory, its speed, slots used and form factor (the SMBIOS table); each graphics adapter with its dedicated
-and shared memory (DXGI); the network connection with its adapter and addresses, a wired or wireless one before a
-VPN's (`GetAdaptersAddresses`). All of it is read once, in the background (`src/win/hwinfo.rs`).
+and shared memory and driver version (DXGI); the network connection with its adapter, connection type, link
+speed and addresses, a wired or wireless one before a VPN's (`GetAdaptersAddresses`); each physical disk with its
+model, type (SSD, HDD, NVMe, USB), capacity, drive letters and which one holds Windows (storage IOCTLs on handles
+opened without read rights). All of it is read once, in the background (`src/win/hwinfo.rs`).
 
 ## Cost
 
