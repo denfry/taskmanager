@@ -2,19 +2,15 @@
 
 use std::collections::VecDeque;
 
+use crate::app::Device;
+use crate::format;
+use crate::snapshot::Snapshot;
+
 /// One minute at one snapshot a second.
 pub const POINTS: usize = 60;
 
 /// Rate charts never scale below these, so an idle disk or network is a flat line at the bottom, not magnified noise.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used once disk and network totals are collected")
-)]
 pub const DISK_FLOOR: f64 = 1_048_576.0; // 1 MB/s, in bytes per second
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used once disk and network totals are collected")
-)]
 pub const NET_FLOOR: f64 = 1_000_000.0; // 1 Mbit/s, in bits per second
 
 #[derive(Clone, Debug, Default)]
@@ -23,12 +19,6 @@ pub struct History {
 }
 
 impl History {
-    pub fn new() -> Self {
-        Self {
-            points: VecDeque::with_capacity(POINTS),
-        }
-    }
-
     pub fn push(&mut self, v: f32) {
         if self.points.len() == POINTS {
             self.points.pop_front();
@@ -46,10 +36,6 @@ impl History {
     }
 
     /// 0 when empty.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "used once disk and network totals are collected")
-    )]
     pub fn max(&self) -> f32 {
         self.iter().fold(0.0, f32::max)
     }
@@ -57,10 +43,6 @@ impl History {
 
 /// The top of a rate chart: the smallest 1, 2 or 5 × 10ⁿ at or above `max`, never below `floor`. A fixed set of steps
 /// keeps the scale from jumping with every small change in traffic.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "used once disk and network totals are collected")
-)]
 pub fn nice_ceiling(max: f64, floor: f64) -> f64 {
     if !max.is_finite() || max <= floor {
         return floor;
@@ -73,13 +55,77 @@ pub fn nice_ceiling(max: f64, floor: f64) -> f64 {
         .unwrap_or(10.0 * base)
 }
 
+/// What a sidebar card or a Performance panel shows for one device: the latest value, the minute as a chart with
+/// its scale, and how a point of the chart reads in a tooltip. `chart` is `None` while the device has no data yet (or
+/// none at all, as a machine without GPU counters): the card then shows "—", never an invented zero.
+pub struct Reading {
+    pub value: String,
+    pub chart: Option<(Vec<f32>, f32)>,
+    pub fmt: fn(f32) -> String,
+}
+
+/// Every device's minute.
+#[derive(Clone, Debug, Default)]
+pub struct Histories {
+    pub cpu: History,
+    pub mem: History,
+    /// Bytes per second.
+    pub disk: History,
+    /// Bits per second, received + sent.
+    pub net: History,
+    pub gpu: History,
+}
+
+impl Histories {
+    pub fn push(&mut self, s: &Snapshot) {
+        self.cpu.push(s.cpu_total);
+        if s.mem_total > 0 {
+            self.mem.push((s.mem_used as f64 / s.mem_total as f64 * 100.0) as f32);
+        }
+        let d = &s.devices;
+        if let Some(v) = d.disk_bps {
+            self.disk.push(v as f32);
+        }
+        if let (Some(rx), Some(tx)) = (d.net_rx_bps, d.net_tx_bps) {
+            self.net.push(rx.saturating_add(tx).saturating_mul(8) as f32);
+        }
+        if let Some(v) = d.gpu {
+            self.gpu.push(v);
+        }
+    }
+
+    pub fn reading(&self, device: Device) -> Reading {
+        fn percent(v: f32) -> String {
+            format::percent(v)
+        }
+        fn bytes(v: f32) -> String {
+            format::rate(v as u64)
+        }
+        fn bits(v: f32) -> String {
+            format::bits(v as u64)
+        }
+        let (h, fmt, top): (&History, fn(f32) -> String, f32) = match device {
+            Device::Cpu => (&self.cpu, percent, 100.0),
+            Device::Memory => (&self.mem, percent, 100.0),
+            Device::Gpu => (&self.gpu, percent, 100.0),
+            Device::Disk => (&self.disk, bytes, nice_ceiling(self.disk.max() as f64, DISK_FLOOR) as f32),
+            Device::Network => (&self.net, bits, nice_ceiling(self.net.max() as f64, NET_FLOOR) as f32),
+        };
+        Reading {
+            value: h.last().map_or_else(|| crate::text::NO_VALUE.into(), fmt),
+            chart: h.last().is_some().then(|| (h.iter().collect(), top)),
+            fmt,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn keeps_the_last_sixty_oldest_first() {
-        let mut h = History::new();
+        let mut h = History::default();
         for i in 0..70 {
             h.push(i as f32);
         }
@@ -92,7 +138,7 @@ mod tests {
 
     #[test]
     fn a_short_history_has_only_its_points() {
-        let mut h = History::new();
+        let mut h = History::default();
         h.push(3.0);
         h.push(1.0);
         assert_eq!(h.iter().collect::<Vec<_>>(), vec![3.0, 1.0]);
@@ -101,9 +147,27 @@ mod tests {
 
     #[test]
     fn empty_history_has_no_points() {
-        assert_eq!(History::new().iter().count(), 0);
-        assert_eq!(History::new().max(), 0.0);
-        assert_eq!(History::new().last(), None);
+        assert_eq!(History::default().iter().count(), 0);
+        assert_eq!(History::default().max(), 0.0);
+        assert_eq!(History::default().last(), None);
+    }
+
+    #[test]
+    fn a_device_without_data_has_no_chart() {
+        let h = Histories::default();
+        let r = h.reading(Device::Gpu);
+        assert!(r.chart.is_none());
+        assert_eq!(r.value, crate::text::NO_VALUE);
+    }
+
+    #[test]
+    fn rate_charts_scale_to_a_nice_ceiling() {
+        let mut h = Histories::default();
+        h.disk.push(3_000_000.0);
+        let r = h.reading(Device::Disk);
+        assert_eq!(r.chart.unwrap().1, 5_000_000.0);
+        h.net.push(10.0);
+        assert_eq!(h.reading(Device::Network).chart.unwrap().1, NET_FLOOR as f32);
     }
 
     #[test]

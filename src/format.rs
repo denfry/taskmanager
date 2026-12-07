@@ -55,6 +55,29 @@ pub fn used_of_total(used: u64, total: u64) -> String {
     ))
 }
 
+/// Network traffic in bits per second, decimal units as Task Manager shows it: "0 Kbps", "8.4 Mbps", "1.2 Gbps".
+pub fn bits(bps: u64) -> String {
+    let v = bps as f64;
+    if v >= 1e9 {
+        comma(format!("{:.1} {}", v / 1e9, text::unit_gbps()))
+    } else if v >= 1e6 {
+        comma(format!("{:.1} {}", v / 1e6, text::unit_mbps()))
+    } else {
+        format!("{:.0} {}", v / 1e3, text::unit_kbps())
+    }
+}
+
+/// The processors' speed: "3.41 GHz".
+pub fn ghz(mhz: u32) -> String {
+    comma(format!("{:.2} {}", mhz as f64 / 1000.0, text::unit_ghz()))
+}
+
+/// Up time as Task Manager writes it: days:hours:minutes:seconds, "3:04:05:06".
+pub fn uptime(secs: u64) -> String {
+    let (d, h, m, s) = (secs / 86_400, secs / 3_600 % 24, secs / 60 % 60, secs % 60);
+    format!("{d}:{h:02}:{m:02}:{s:02}")
+}
+
 /// "12.3%" in English; languages that write a decimal comma also put a space before the sign ("12,3 %").
 pub fn percent(p: f32) -> String {
     if i18n::decimal_comma() { comma(format!("{:.1} %", p)) } else { format!("{:.1}%", p) }
@@ -86,6 +109,16 @@ mod tests {
         let gb = 1024 * 1024 * 1024;
         assert_eq!(used_of_total(9 * gb + gb / 5, 14 * gb - gb / 10), "9.2 / 13.9 GB");
         assert_eq!(used_of_total(0, 0), "0.0 / 0.0 GB");
+    }
+
+    #[test]
+    fn bits_speed_and_uptime() {
+        assert_eq!(bits(0), "0 Kbps");
+        assert_eq!(bits(8_400_000), "8.4 Mbps");
+        assert_eq!(bits(1_250_000_000), "1.2 Gbps");
+        assert_eq!(ghz(3410), "3.41 GHz");
+        assert_eq!(uptime(3 * 86_400 + 4 * 3_600 + 5 * 60 + 6), "3:04:05:06");
+        assert_eq!(uptime(59), "0:00:00:59");
     }
 
     #[test]

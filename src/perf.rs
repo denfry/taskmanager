@@ -9,7 +9,7 @@ use gpui_kit::*;
 use crate::app::{Device, TaskManager};
 use crate::chart::sparkline::sparkline;
 use crate::format;
-use crate::history::{History, POINTS};
+use crate::history::{Histories, POINTS};
 use crate::look::Look;
 use crate::snapshot::Snapshot;
 use crate::text;
@@ -23,8 +23,7 @@ pub fn bind_keys(cx: &mut App) {
 }
 
 pub struct PerfState<'a> {
-    pub cpu: &'a History,
-    pub mem: &'a History,
+    pub histories: &'a Histories,
     pub snap: Option<&'a Snapshot>,
     pub expanded: Option<Device>,
 }
@@ -34,69 +33,74 @@ struct Panel {
     label: &'static str,
     value: String,
     color: Hsla,
-    /// `None` while the device's load isn't collected: the panel says so instead of drawing an empty chart.
-    history: Option<Vec<f32>>,
+    /// The minute and the chart's top; `None` while the device has no data: the panel says so instead of drawing an
+    /// empty chart.
+    chart: Option<(Vec<f32>, f32)>,
+    fmt: fn(f32) -> String,
     details: Vec<String>,
+}
+
+fn details(device: Device, snap: &Snapshot) -> Vec<String> {
+    let opt = |v: Option<String>| v.unwrap_or_else(|| text::NO_VALUE.into());
+    let d = &snap.devices;
+    match device {
+        Device::Cpu => vec![
+            text::processes_count(snap.procs.len()),
+            text::threads_count(&snap.threads.to_string()),
+            text::detail(text::cpu_frequency(), &opt(d.cpu_mhz.map(format::ghz))),
+            text::detail(text::uptime(), &format::uptime(snap.uptime_secs)),
+        ],
+        Device::Memory => vec![
+            text::detail(text::mem_in_use(), &format::bytes(snap.mem_used)),
+            text::detail(
+                text::mem_available(),
+                &format::bytes(snap.mem_total.saturating_sub(snap.mem_used)),
+            ),
+            text::detail(
+                text::mem_committed(),
+                &opt(snap.mem_committed.map(|(c, l)| format::used_of_total(c, l))),
+            ),
+            text::detail(text::mem_cached(), &opt(snap.mem_cached.map(format::bytes))),
+        ],
+        Device::Disk => vec![text::detail(
+            text::disk_active_time(),
+            &opt(d.disk_active.map(format::percent)),
+        )],
+        Device::Network => vec![
+            text::detail(text::net_received(), &opt(d.net_rx_bps.map(|b| format::bits(b * 8)))),
+            text::detail(text::net_sent(), &opt(d.net_tx_bps.map(|b| format::bits(b * 8)))),
+        ],
+        Device::Gpu => Vec::new(),
+    }
 }
 
 fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
     let m = look.metrics;
-    let percent = |h: &History| {
-        h.last()
-            .map(format::percent)
-            .unwrap_or_else(|| text::NO_VALUE.into())
-    };
-    let no_data = |device, label, color| Panel {
-        device,
-        label,
-        value: text::NO_VALUE.into(),
-        color,
-        history: None,
-        details: Vec::new(),
-    };
-    let (memory, cpu_details, mem_details) = match s.snap {
-        Some(snap) => (
-            format::used_of_total(snap.mem_used, snap.mem_total),
-            vec![
-                text::processes_count(snap.procs.len()),
-                text::threads_count(&snap.threads.to_string()),
-                text::detail(text::cpu_frequency(), text::NO_VALUE),
-                text::detail(text::uptime(), text::NO_VALUE),
-            ],
-            vec![
-                text::detail(text::mem_in_use(), &format::bytes(snap.mem_used)),
-                text::detail(
-                    text::mem_available(),
-                    &format::bytes(snap.mem_total.saturating_sub(snap.mem_used)),
-                ),
-                text::detail(text::mem_committed(), text::NO_VALUE),
-                text::detail(text::mem_cached(), text::NO_VALUE),
-            ],
-        ),
-        None => (text::NO_VALUE.into(), Vec::new(), Vec::new()),
-    };
-    vec![
-        Panel {
-            device: Device::Cpu,
-            label: text::card_cpu(),
-            value: percent(s.cpu),
-            color: m.cpu,
-            history: Some(s.cpu.iter().collect()),
-            details: cpu_details,
-        },
-        Panel {
-            device: Device::Memory,
-            label: text::card_memory(),
-            value: memory,
-            color: m.memory,
-            history: Some(s.mem.iter().collect()),
-            details: mem_details,
-        },
-        // not collected yet: totals for disk and network, GPU load
-        no_data(Device::Disk, text::card_disk(), m.disk),
-        no_data(Device::Network, text::card_network(), m.network),
-        no_data(Device::Gpu, text::card_gpu(), m.gpu),
+    [
+        (Device::Cpu, text::card_cpu(), m.cpu),
+        (Device::Memory, text::card_memory(), m.memory),
+        (Device::Disk, text::card_disk(), m.disk),
+        (Device::Network, text::card_network(), m.network),
+        (Device::Gpu, text::card_gpu(), m.gpu),
     ]
+    .into_iter()
+    .map(|(device, label, color)| {
+        let r = s.histories.reading(device);
+        Panel {
+            device,
+            label,
+            // the memory panel heads with "used / total", as Task Manager's
+            value: match (device, s.snap) {
+                (Device::Memory, Some(snap)) => format::used_of_total(snap.mem_used, snap.mem_total),
+                _ => r.value,
+            },
+            color,
+            chart: r.chart,
+            fmt: r.fmt,
+            details: s.snap.map(|snap| details(device, snap)).unwrap_or_default(),
+        }
+    })
+    .collect()
 }
 
 /// A second of history under the chart; `None` for the seconds before taskmanager started.
@@ -113,7 +117,7 @@ fn padded(values: &[f32]) -> Vec<Point> {
 
 /// The curve is the own monotone sparkline: AreaChart's only smooth curve (natural) swings below 0 and above 100.
 /// An invisible AreaChart lies on top for the hover tooltip, its points on the same x positions.
-fn chart(device: Device, values: Vec<f32>, color: Hsla) -> AnyElement {
+fn chart(device: Device, values: Vec<f32>, top: f32, fmt: fn(f32) -> String, color: Hsla) -> AnyElement {
     let hover = AreaChart::new(padded(&values))
         .id(("perf-chart", device as usize))
         // the x labels are hidden; they name each point for the tooltip
@@ -122,12 +126,12 @@ fn chart(device: Device, values: Vec<f32>, color: Hsla) -> AnyElement {
         .linear()
         .stroke(gpui_kit::transparent_black())
         .fill(gpui_kit::transparent_black())
-        .y_domain(0.0, 100.0)
+        .y_domain(0.0, top)
         .x_axis(false)
         .grid(false)
         .appear(false)
-        .tooltip_value(|d: &Point, _, _| match d.1 {
-            Some(v) => SharedString::from(format::percent(v)),
+        .tooltip_value(move |d: &Point, _, _| match d.1 {
+            Some(v) => SharedString::from(fmt(v)),
             None => SharedString::from(text::NO_VALUE),
         });
     div()
@@ -137,7 +141,7 @@ fn chart(device: Device, values: Vec<f32>, color: Hsla) -> AnyElement {
             div()
                 .absolute()
                 .inset_0()
-                .child(sparkline(values, 100.0, color)),
+                .child(sparkline(values, top, color)),
         )
         .child(div().absolute().inset_0().child(hover))
         .into_any_element()
@@ -147,15 +151,15 @@ fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskManager>) -
     let pal = &look.palette;
     let device = p.device;
     // a missing value is muted, as on the sidebar cards
-    let value_color = if p.history.is_some() {
+    let value_color = if p.chart.is_some() {
         p.color
     } else {
         pal.text_tertiary
     };
-    let body = match p.history {
-        Some(values) => div()
+    let body = match p.chart {
+        Some((values, top)) => div()
             .h(px(if expanded { 200. } else { 120. }))
-            .child(chart(device, values, p.color))
+            .child(chart(device, values, top, p.fmt, p.color))
             .into_any_element(),
         None => div()
             .h(px(if expanded { 200. } else { 120. }))

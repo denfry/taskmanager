@@ -67,4 +67,11 @@ pub const EN: &[(&str, &str)] = &[
     ("MB", "MB"),
     ("GB", "GB"),
     ("/s", "/s"),
+    ("Kbps", "Kbps"),
+    ("Mbps", "Mbps"),
+    ("Gbps", "Gbps"),
+    ("GHz", "GHz"),
+    ("Active time", "Active time"),
+    ("Received", "Received"),
+    ("Sent", "Sent"),
 ];

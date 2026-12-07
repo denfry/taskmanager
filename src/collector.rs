@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::snapshot::{ProcInfo, ProcKey, Snapshot};
-use crate::win::sysproc;
+use crate::win::{pdh, sysproc};
 
 pub const INTERVAL: Duration = Duration::from_secs(1);
 
@@ -55,6 +55,7 @@ struct Collector {
     prev_system: Option<(u64, u64, u64)>,
     last_refresh: Option<Instant>,
     buf: Vec<u64>,
+    counters: Option<pdh::Counters>,
 }
 
 impl Collector {
@@ -65,6 +66,7 @@ impl Collector {
             prev_system: None,
             last_refresh: None,
             buf: Vec::new(),
+            counters: pdh::Counters::open(),
         }
     }
 
@@ -79,6 +81,8 @@ impl Collector {
         };
         let system = sysproc::system_times();
         let (mem_total, mem_avail) = sysproc::memory().unwrap_or_default();
+        let devices = self.counters.as_mut().map(|c| c.sample()).unwrap_or_default();
+        let commit = sysproc::commit_and_cache();
 
         // I/O counters are totals; turn the difference since the previous pass into a rate.
         let now = Instant::now();
@@ -155,6 +159,10 @@ impl Collector {
             cpu_total: share(busy),
             mem_used: mem_total.saturating_sub(mem_avail),
             mem_total,
+            devices,
+            mem_committed: commit.map(|(c, l, _)| (c, l)),
+            mem_cached: commit.map(|(_, _, cache)| cache),
+            uptime_secs: sysproc::uptime_secs(),
             collect_ms: started.elapsed().as_millis().min(u32::MAX as u128) as u32,
         }
     }

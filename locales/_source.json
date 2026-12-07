@@ -388,5 +388,47 @@
   "key": "/s",
   "tr": "/s",
   "en": "/s"
+ },
+ {
+  "id": "5df19db1",
+  "key": "Kbps",
+  "tr": "Kbps",
+  "en": "Kbps"
+ },
+ {
+  "id": "b570d18b",
+  "key": "Mbps",
+  "tr": "Mbps",
+  "en": "Mbps"
+ },
+ {
+  "id": "63202245",
+  "key": "Gbps",
+  "tr": "Gbps",
+  "en": "Gbps"
+ },
+ {
+  "id": "ab02b470",
+  "key": "GHz",
+  "tr": "GHz",
+  "en": "GHz"
+ },
+ {
+  "id": "e8064e9c",
+  "key": "Active time",
+  "tr": "Active time",
+  "en": "Active time"
+ },
+ {
+  "id": "5cf817d2",
+  "key": "Received",
+  "tr": "Received",
+  "en": "Received"
+ },
+ {
+  "id": "e28dfb9f",
+  "key": "Sent",
+  "tr": "Sent",
+  "en": "Sent"
  }
 ]

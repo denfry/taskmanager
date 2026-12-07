@@ -12,7 +12,7 @@ use gpui_kit::*;
 
 use crate::collector;
 use crate::format;
-use crate::history::History;
+use crate::history::Histories;
 use crate::look::palette::hex;
 use crate::look::rf_settings::ThemePref;
 use crate::look::{self, Look, Sources};
@@ -75,8 +75,7 @@ pub struct TaskManager {
     elevated: bool,
     look: Look,
     sources: Sources,
-    cpu: History,
-    mem: History,
+    histories: Histories,
     /// The Performance panel shown open (full width, with details).
     expanded: Option<Device>,
     perf_focus: FocusHandle,
@@ -116,8 +115,7 @@ impl TaskManager {
             while let Some(snap) = snapshots.next().await {
                 let alive = this.update(cx, |this, cx| {
                     this.processes.update(cx, |p, cx| p.apply(snap.clone(), cx));
-                    this.cpu.push(snap.cpu_total);
-                    this.mem.push(mem_share(&snap));
+                    this.histories.push(&snap);
                     this.last = Some(snap);
                     cx.notify();
                 });
@@ -156,8 +154,7 @@ impl TaskManager {
             elevated,
             look,
             sources,
-            cpu: History::new(),
-            mem: History::new(),
+            histories: Histories::default(),
             expanded: None,
             perf_focus: cx.focus_handle(),
         }
@@ -200,38 +197,25 @@ impl TaskManager {
 
     fn cards(&self) -> Vec<Card> {
         let m = self.look.metrics;
-        let percent = |h: &History| {
-            h.last()
-                .map(format::percent)
-                .unwrap_or_else(|| text::NO_VALUE.into())
-        };
-        let none = |device, label, color| Card {
-            device,
-            label,
-            value: text::NO_VALUE.into(),
-            color,
-            chart: None,
-        };
-        vec![
-            Card {
-                device: Device::Cpu,
-                label: text::card_cpu(),
-                value: percent(&self.cpu),
-                color: m.cpu,
-                chart: Some((self.cpu.iter().collect(), 100.0)),
-            },
-            Card {
-                device: Device::Memory,
-                label: text::card_memory(),
-                value: percent(&self.mem),
-                color: m.memory,
-                chart: Some((self.mem.iter().collect(), 100.0)),
-            },
-            // not collected yet: totals for disk and network, GPU load
-            none(Device::Disk, text::card_disk(), m.disk),
-            none(Device::Network, text::card_network(), m.network),
-            none(Device::Gpu, text::card_gpu(), m.gpu),
+        [
+            (Device::Cpu, text::card_cpu(), m.cpu),
+            (Device::Memory, text::card_memory(), m.memory),
+            (Device::Disk, text::card_disk(), m.disk),
+            (Device::Network, text::card_network(), m.network),
+            (Device::Gpu, text::card_gpu(), m.gpu),
         ]
+        .into_iter()
+        .map(|(device, label, color)| {
+            let r = self.histories.reading(device);
+            Card {
+                device,
+                label,
+                value: r.value,
+                color,
+                chart: r.chart,
+            }
+        })
+        .collect()
     }
 
     pub fn relaunch_elevated(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -300,8 +284,7 @@ impl Render for TaskManager {
             // built only while open: a hidden page does no work
             Page::Performance => perf::render(
                 PerfState {
-                    cpu: &self.cpu,
-                    mem: &self.mem,
+                    histories: &self.histories,
                     snap: self.last.as_deref(),
                     expanded: self.expanded,
                 },
@@ -371,14 +354,6 @@ fn is_stale(age: Duration) -> bool {
 }
 
 /// Memory in use as a share of physical memory, 0..=100.
-fn mem_share(s: &Snapshot) -> f32 {
-    if s.mem_total == 0 {
-        0.0
-    } else {
-        (s.mem_used as f64 / s.mem_total as f64 * 100.0) as f32
-    }
-}
-
 #[cfg(test)]
 mod tests {
     // not `super::*`: gpui's glob brings its own `test` macro, which shadows the built-in one

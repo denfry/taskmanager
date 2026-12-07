@@ -9,7 +9,8 @@ use std::path::PathBuf;
 
 use windows::Wdk::System::SystemInformation::{NtQuerySystemInformation, SystemProcessInformation};
 use windows::Win32::Foundation::{CloseHandle, FILETIME, STATUS_INFO_LENGTH_MISMATCH};
-use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use windows::Win32::System::ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION};
+use windows::Win32::System::SystemInformation::{GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows::Win32::System::Threading::{
     GetSystemTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
@@ -172,6 +173,22 @@ pub fn memory() -> Option<(u64, u64)> {
     Some((m.ullTotalPhys, m.ullAvailPhys))
 }
 
+/// Committed memory and its limit, and the file cache, bytes: Task Manager's "Committed" and "Cached".
+pub fn commit_and_cache() -> Option<(u64, u64, u64)> {
+    let mut p = PERFORMANCE_INFORMATION {
+        cb: size_of::<PERFORMANCE_INFORMATION>() as u32,
+        ..Default::default()
+    };
+    unsafe { GetPerformanceInfo(&mut p, p.cb) }.ok()?;
+    let page = p.PageSize as u64;
+    Some((p.CommitTotal as u64 * page, p.CommitLimit as u64 * page, p.SystemCache as u64 * page))
+}
+
+/// Seconds since Windows started.
+pub fn uptime_secs() -> u64 {
+    (unsafe { GetTickCount64() }) / 1000
+}
+
 /// The executable's full path. Needs a limited-information handle, which services and elevated programs refuse to
 /// an unelevated caller: then `None`.
 pub fn image_path(pid: u32) -> Option<PathBuf> {
@@ -230,5 +247,8 @@ mod tests {
         assert!(kernel >= idle && user > 0);
         let (total, avail) = memory().unwrap();
         assert!(total > avail && avail > 0);
+        let (commit, limit, cache) = commit_and_cache().unwrap();
+        assert!(limit >= commit && commit > 0 && cache > 0);
+        assert!(uptime_secs() > 0);
     }
 }

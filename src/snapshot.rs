@@ -49,6 +49,14 @@ pub struct Snapshot {
     pub cpu_total: f32,
     pub mem_used: u64,
     pub mem_total: u64,
+    /// Disk, network, GPU and CPU speed from the performance counters; each `None` until it can be computed.
+    pub devices: crate::win::pdh::DeviceLoad,
+    /// Committed memory and the commit limit, bytes.
+    pub mem_committed: Option<(u64, u64)>,
+    /// The file cache, bytes.
+    pub mem_cached: Option<u64>,
+    /// Seconds since Windows started.
+    pub uptime_secs: u64,
     /// How long the collection pass took: a slow system shows up here, not as a frozen window.
     pub collect_ms: u32,
 }

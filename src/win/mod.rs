@@ -2,6 +2,7 @@
 //! them off the UI thread (see `crate::blocking`).
 
 pub mod icons;
+pub mod pdh;
 pub mod process;
 pub mod registry;
 pub mod shell;

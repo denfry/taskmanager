@@ -75,8 +75,14 @@ The network column shows `—` for now. Per-process traffic needs an ETW session
 ## Performance tab
 
 Every device at once, each with its last 60 seconds as a chart. Click a panel (or its sidebar card) to open it full
-width with details; click again or press Esc to close it. Disk, network and GPU say "No data" until their totals
-are collected; so do CPU frequency, uptime, committed and cached memory.
+width with details; click again or press Esc to close it.
+
+The numbers are Windows' own performance counters, the ones its Task Manager reads, all available without
+administrator rights (`src/win/pdh.rs`): disk read + write and active time for all physical disks together, network
+received + sent for all adapters in bits per second, GPU as the busiest engine of any adapter, and the processors'
+current speed. Committed and cached memory come from `GetPerformanceInfo`. Disk and network charts scale to the
+nearest 1, 2 or 5 × 10ⁿ above the minute's peak, never below 1 MB/s or 1 Mbps. A value that can't be read yet (a rate
+needs two samples) shows "—"; a machine without GPU counters shows "No data" on the GPU panel.
 
 ## Cost
 

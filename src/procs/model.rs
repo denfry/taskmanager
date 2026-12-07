@@ -349,6 +349,10 @@ mod tests {
             cpu_total: 0.0,
             mem_used: 0,
             mem_total: 0,
+            devices: Default::default(),
+            mem_committed: None,
+            mem_cached: None,
+            uptime_secs: 0,
             collect_ms: 0,
         }
     }

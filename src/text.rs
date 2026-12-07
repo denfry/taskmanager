@@ -64,6 +64,15 @@ pub fn mem_committed() -> &'static str {
 pub fn mem_cached() -> &'static str {
     t!("Cached")
 }
+pub fn disk_active_time() -> &'static str {
+    t!("Active time")
+}
+pub fn net_received() -> &'static str {
+    t!("Received")
+}
+pub fn net_sent() -> &'static str {
+    t!("Sent")
+}
 
 pub fn detail(label: &str, value: &str) -> String {
     format!("{label}: {value}")
@@ -265,6 +274,18 @@ pub fn unit_mb() -> &'static str {
 }
 pub fn unit_gb() -> &'static str {
     t!("GB")
+}
+pub fn unit_kbps() -> &'static str {
+    t!("Kbps")
+}
+pub fn unit_mbps() -> &'static str {
+    t!("Mbps")
+}
+pub fn unit_gbps() -> &'static str {
+    t!("Gbps")
+}
+pub fn unit_ghz() -> &'static str {
+    t!("GHz")
 }
 /// Appended to a size unit for a rate: "MB" + "/s".
 pub fn per_second() -> &'static str {
