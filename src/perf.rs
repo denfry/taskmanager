@@ -117,7 +117,22 @@ fn padded(values: &[f32]) -> Vec<Point> {
 
 /// The curve is the own monotone sparkline: AreaChart's only smooth curve (natural) swings below 0 and above 100.
 /// An invisible AreaChart lies on top for the hover tooltip, its points on the same x positions.
-fn chart(device: Device, values: Vec<f32>, top: f32, fmt: fn(f32) -> String, color: Hsla) -> AnyElement {
+/// A scale's top without a zero fraction: "100%", "5 MB/s", "10 Mbps" (the steps are whole numbers).
+fn whole(s: &str) -> String {
+    s.replace(".0 ", " ").replace(",0 ", " ").replace(".0%", "%")
+}
+
+/// The panel's chart: a faint grid at quarters, as Task Manager draws one, the scale's top written in its corner
+/// (a rate chart's scale changes with the traffic, so it has to say what the top means), the curve, and an
+/// invisible AreaChart on top for the hover tooltip.
+fn chart(
+    device: Device,
+    values: Vec<f32>,
+    top: f32,
+    fmt: fn(f32) -> String,
+    color: Hsla,
+    pal: &crate::look::palette::Palette,
+) -> AnyElement {
     let hover = AreaChart::new(padded(&values))
         .id(("perf-chart", device as usize))
         // the x labels are hidden; they name each point for the tooltip
@@ -134,14 +149,34 @@ fn chart(device: Device, values: Vec<f32>, top: f32, fmt: fn(f32) -> String, col
             Some(v) => SharedString::from(fmt(v)),
             None => SharedString::from(text::NO_VALUE),
         });
+    let grid = v_flex()
+        .absolute()
+        .inset_0()
+        .border_1()
+        .border_color(pal.divider)
+        .children((0..4).map(|i| {
+            div()
+                .flex_1()
+                .when(i > 0, |el| el.border_t_1().border_color(pal.divider.opacity(0.5)))
+        }));
     div()
         .relative()
         .size_full()
+        .child(grid)
         .child(
             div()
                 .absolute()
                 .inset_0()
                 .child(sparkline(values, top, color)),
+        )
+        .child(
+            div()
+                .absolute()
+                .top_1()
+                .left_1p5()
+                .text_xs()
+                .text_color(pal.text_tertiary)
+                .child(whole(&fmt(top))),
         )
         .child(div().absolute().inset_0().child(hover))
         .into_any_element()
@@ -159,7 +194,7 @@ fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskManager>) -
     let body = match p.chart {
         Some((values, top)) => div()
             .h(px(if expanded { 200. } else { 120. }))
-            .child(chart(device, values, top, p.fmt, p.color))
+            .child(chart(device, values, top, p.fmt, p.color, pal))
             .into_any_element(),
         None => div()
             .h(px(if expanded { 200. } else { 120. }))
@@ -247,6 +282,14 @@ pub fn render(
 #[cfg(test)]
 mod tests {
     use super::{POINTS, padded};
+
+    #[test]
+    fn scale_tops_are_written_whole() {
+        assert_eq!(super::whole("100.0%"), "100%");
+        assert_eq!(super::whole("5.0 MB/s"), "5 MB/s");
+        assert_eq!(super::whole("100,0 %"), "100 %");
+        assert_eq!(super::whole("2.5 Mbps"), "2.5 Mbps");
+    }
 
     #[test]
     fn a_short_history_is_padded_on_the_left() {

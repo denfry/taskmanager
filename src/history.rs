@@ -108,7 +108,11 @@ impl Histories {
             Device::Cpu => (&self.cpu, percent, 100.0),
             Device::Memory => (&self.mem, percent, 100.0),
             Device::Gpu => (&self.gpu, percent, 100.0),
-            Device::Disk => (&self.disk, bytes, nice_ceiling(self.disk.max() as f64, DISK_FLOOR) as f32),
+            // in MiB, the unit the rate is written in, so the top reads 5 MB/s, not 4.8
+            Device::Disk => {
+                let mib = DISK_FLOOR;
+                (&self.disk, bytes, (nice_ceiling(self.disk.max() as f64 / mib, 1.0) * mib) as f32)
+            }
             Device::Network => (&self.net, bits, nice_ceiling(self.net.max() as f64, NET_FLOOR) as f32),
         };
         Reading {
@@ -163,9 +167,9 @@ mod tests {
     #[test]
     fn rate_charts_scale_to_a_nice_ceiling() {
         let mut h = Histories::default();
-        h.disk.push(3_000_000.0);
+        h.disk.push(3.0 * 1_048_576.0);
         let r = h.reading(Device::Disk);
-        assert_eq!(r.chart.unwrap().1, 5_000_000.0);
+        assert_eq!(r.chart.unwrap().1, 5.0 * 1_048_576.0);
         h.net.push(10.0);
         assert_eq!(h.reading(Device::Network).chart.unwrap().1, NET_FLOOR as f32);
     }
