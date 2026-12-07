@@ -1,8 +1,9 @@
-//! Reading single registry values. Only the look watcher thread calls these (never the UI thread).
+//! Reading single registry values. Only background threads call these (the look watcher, the hardware reader),
+//! never the UI thread.
 
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_ROUTINE_FLAGS, RRF_RT_REG_BINARY,
-    RRF_RT_REG_SZ, RegGetValueW,
+    RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW,
 };
 use windows::core::HSTRING;
 
@@ -30,6 +31,28 @@ fn read(root: HKEY, subkey: &str, value: &str, flags: REG_ROUTINE_FLAGS) -> Opti
         buf.truncate(len as usize);
         Some(buf)
     }
+}
+
+fn utf16(raw: &[u8]) -> String {
+    let wide: Vec<u16> = raw
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|c| u16::from_le_bytes(*c))
+        .take_while(|&c| c != 0)
+        .collect();
+    String::from_utf16_lossy(&wide)
+}
+
+/// A text value under HKEY_LOCAL_MACHINE.
+pub fn hklm_string(subkey: &str, value: &str) -> Option<String> {
+    read(HKEY_LOCAL_MACHINE, subkey, value, RRF_RT_REG_SZ).map(|raw| utf16(&raw))
+}
+
+/// A number under HKEY_LOCAL_MACHINE.
+pub fn hklm_dword(subkey: &str, value: &str) -> Option<u32> {
+    let raw = read(HKEY_LOCAL_MACHINE, subkey, value, RRF_RT_REG_DWORD)?;
+    Some(u32::from_le_bytes(raw.get(..4)?.try_into().ok()?))
 }
 
 /// Windows' accent palette (Settings → Personalization → Colors): 8 RGBA quadruples.

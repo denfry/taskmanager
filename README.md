@@ -92,6 +92,12 @@ current speed. Committed and cached memory come from `GetPerformanceInfo`. Disk 
 nearest 1, 2 or 5 × 10ⁿ above the minute's peak, never below 1 MB/s or 1 Mbps. A value that can't be read yet (a rate
 needs two samples) shows "—"; a machine without GPU counters shows "No data" on the GPU panel.
 
+Beside the charts the panels say what the machine is, as Task Manager does: the processor's name, base speed,
+sockets, cores, logical processors, virtualization and L1–L3 caches (registry, `GetLogicalProcessorInformationEx`);
+installed memory, its speed, slots used and form factor (the SMBIOS table); each graphics adapter with its dedicated
+and shared memory (DXGI); the network connection with its adapter and addresses, a wired or wireless one before a
+VPN's (`GetAdaptersAddresses`). All of it is read once, in the background (`src/win/hwinfo.rs`).
+
 ## Cost
 
 Measured on the release build, Processes tab open, 12 logical cores, sampled once a second for 60 s after a 30 s

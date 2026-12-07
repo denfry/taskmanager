@@ -76,6 +76,8 @@ pub struct TaskManager {
     look: Look,
     sources: Sources,
     histories: Histories,
+    /// What the machine is (processor, memory, graphics, network), read once in the background.
+    hardware: Option<Arc<crate::win::hwinfo::Hardware>>,
     /// The Performance panel shown open (full width, with details).
     expanded: Option<Device>,
     perf_focus: FocusHandle,
@@ -109,6 +111,18 @@ impl TaskManager {
         let elevated = crate::win::shell::is_elevated();
         let processes = cx.new(|cx| ProcessesView::new(elevated, window, cx));
         processes.update(cx, |p, cx| p.set_look(&look, cx));
+
+        // the firmware table and the graphics adapters take a moment to read: never on the UI thread
+        let hardware = crate::blocking::run("taskmanager-hardware", crate::win::hwinfo::read);
+        cx.spawn(async move |this, cx| {
+            if let Some(hw) = hardware.await {
+                let _ = this.update(cx, |this, cx| {
+                    this.hardware = Some(Arc::new(hw));
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
 
         let mut snapshots = collector::spawn();
         cx.spawn(async move |this, cx| {
@@ -155,6 +169,7 @@ impl TaskManager {
             look,
             sources,
             histories: Histories::default(),
+            hardware: None,
             expanded: None,
             perf_focus: cx.focus_handle(),
         }
@@ -285,6 +300,7 @@ impl Render for TaskManager {
             Page::Performance => perf::render(
                 PerfState {
                     histories: &self.histories,
+                    hardware: self.hardware.as_deref(),
                     snap: self.last.as_deref(),
                     expanded: self.expanded,
                 },

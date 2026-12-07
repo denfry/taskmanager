@@ -462,6 +462,120 @@
   "en": "Active time"
  },
  {
+  "id": "ebae85a3",
+  "key": "Base speed",
+  "tr": "Base speed",
+  "en": "Base speed"
+ },
+ {
+  "id": "1cba616d",
+  "key": "Sockets",
+  "tr": "Sockets",
+  "en": "Sockets"
+ },
+ {
+  "id": "2e4e3917",
+  "key": "Cores",
+  "tr": "Cores",
+  "en": "Cores"
+ },
+ {
+  "id": "936422b1",
+  "key": "Logical processors",
+  "tr": "Logical processors",
+  "en": "Logical processors"
+ },
+ {
+  "id": "f3a0f114",
+  "key": "Virtualization",
+  "tr": "Virtualization",
+  "en": "Virtualization"
+ },
+ {
+  "id": "9c86e43e",
+  "key": "Enabled",
+  "tr": "Enabled",
+  "en": "Enabled"
+ },
+ {
+  "id": "bfce9925",
+  "key": "Disabled",
+  "tr": "Disabled",
+  "en": "Disabled"
+ },
+ {
+  "id": "c9c4e988",
+  "key": "L1 cache",
+  "tr": "L1 cache",
+  "en": "L1 cache"
+ },
+ {
+  "id": "945eb071",
+  "key": "L2 cache",
+  "tr": "L2 cache",
+  "en": "L2 cache"
+ },
+ {
+  "id": "ce0fe012",
+  "key": "L3 cache",
+  "tr": "L3 cache",
+  "en": "L3 cache"
+ },
+ {
+  "id": "dae32cb3",
+  "key": "Slots used",
+  "tr": "Slots used",
+  "en": "Slots used"
+ },
+ {
+  "id": "4512d6a6",
+  "key": "Form factor",
+  "tr": "Form factor",
+  "en": "Form factor"
+ },
+ {
+  "id": "5710eb2f",
+  "key": "Dedicated GPU memory",
+  "tr": "Dedicated GPU memory",
+  "en": "Dedicated GPU memory"
+ },
+ {
+  "id": "28bb7a21",
+  "key": "Shared GPU memory",
+  "tr": "Shared GPU memory",
+  "en": "Shared GPU memory"
+ },
+ {
+  "id": "1aefbf34",
+  "key": "Adapter",
+  "tr": "Adapter",
+  "en": "Adapter"
+ },
+ {
+  "id": "92153d72",
+  "key": "IPv4 address",
+  "tr": "IPv4 address",
+  "en": "IPv4 address"
+ },
+ {
+  "id": "70939138",
+  "key": "IPv6 address",
+  "tr": "IPv6 address",
+  "en": "IPv6 address"
+ },
+ {
+  "id": "bdbbc102",
+  "key": "{n} MT/s",
+  "tr": "{n} MT/s",
+  "en": "{n} MT/s"
+ },
+ {
+  "id": "de63bbab",
+  "key": "{used} of {total}",
+  "tr": "{used} of {total}",
+  "en": "{used} of {total}"
+ },
+ {
   "id": "5cf817d2",
   "key": "Received",
   "tr": "Received",

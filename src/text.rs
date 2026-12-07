@@ -64,6 +64,65 @@ pub fn mem_committed() -> &'static str {
 pub fn mem_cached() -> &'static str {
     t!("Cached")
 }
+pub fn base_speed() -> &'static str {
+    t!("Base speed")
+}
+pub fn sockets() -> &'static str {
+    t!("Sockets")
+}
+pub fn cores() -> &'static str {
+    t!("Cores")
+}
+pub fn logical_processors() -> &'static str {
+    t!("Logical processors")
+}
+pub fn virtualization() -> &'static str {
+    t!("Virtualization")
+}
+pub fn enabled() -> &'static str {
+    t!("Enabled")
+}
+pub fn disabled() -> &'static str {
+    t!("Disabled")
+}
+pub fn l1_cache() -> &'static str {
+    t!("L1 cache")
+}
+pub fn l2_cache() -> &'static str {
+    t!("L2 cache")
+}
+pub fn l3_cache() -> &'static str {
+    t!("L3 cache")
+}
+pub fn slots_used() -> &'static str {
+    t!("Slots used")
+}
+pub fn form_factor() -> &'static str {
+    t!("Form factor")
+}
+pub fn dedicated_gpu_memory() -> &'static str {
+    t!("Dedicated GPU memory")
+}
+pub fn shared_gpu_memory() -> &'static str {
+    t!("Shared GPU memory")
+}
+pub fn adapter() -> &'static str {
+    t!("Adapter")
+}
+pub fn ipv4_address() -> &'static str {
+    t!("IPv4 address")
+}
+pub fn ipv6_address() -> &'static str {
+    t!("IPv6 address")
+}
+/// Memory speed: "3200 MT/s".
+pub fn mega_transfers(n: u32) -> String {
+    fill(t!("{n} MT/s"), &[("n", &n.to_string())])
+}
+/// "2 of 4" (slots).
+pub fn of(used: u32, total: u32) -> String {
+    fill(t!("{used} of {total}"), &[("used", &used.to_string()), ("total", &total.to_string())])
+}
 pub fn disk_active_time() -> &'static str {
     t!("Active time")
 }

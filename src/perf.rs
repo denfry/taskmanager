@@ -10,6 +10,7 @@ use crate::app::{Device, TaskManager};
 use crate::chart::sparkline::sparkline;
 use crate::format;
 use crate::history::{Histories, POINTS};
+use crate::win::hwinfo::Hardware;
 use crate::look::Look;
 use crate::snapshot::Snapshot;
 use crate::text;
@@ -24,6 +25,7 @@ pub fn bind_keys(cx: &mut App) {
 
 pub struct PerfState<'a> {
     pub histories: &'a Histories,
+    pub hardware: Option<&'a Hardware>,
     pub snap: Option<&'a Snapshot>,
     pub expanded: Option<Device>,
 }
@@ -37,7 +39,69 @@ struct Panel {
     /// empty chart.
     chart: Option<(Vec<f32>, f32)>,
     fmt: fn(f32) -> String,
+    /// The device's own name under the label ("AMD Ryzen 5 5600G", "Ethernet"), as Task Manager heads its charts.
+    subtitle: Option<String>,
     details: Vec<String>,
+}
+
+fn subtitle(device: Device, hw: &Hardware) -> Option<String> {
+    match device {
+        Device::Cpu => hw.cpu.name.clone(),
+        Device::Memory => hw.memory.installed.map(format::bytes),
+        Device::Disk => None,
+        Device::Network => hw.network.as_ref().map(|n| n.name.clone()),
+        Device::Gpu => (!hw.gpus.is_empty()).then(|| hw.gpus.iter().map(|g| g.name.as_str()).collect::<Vec<_>>().join(", ")),
+    }
+}
+
+/// What the machine is, after the live figures: the lines Task Manager lists under each chart.
+fn hardware_details(device: Device, hw: &Hardware) -> Vec<String> {
+    let mut v = Vec::new();
+    let mut add = |label: &str, value: Option<String>| {
+        if let Some(value) = value {
+            v.push(text::detail(label, &value));
+        }
+    };
+    match device {
+        Device::Cpu => {
+            let c = &hw.cpu;
+            add(text::base_speed(), c.base_mhz.map(format::ghz));
+            add(text::sockets(), Some(c.sockets.to_string()));
+            add(text::cores(), Some(c.cores.to_string()));
+            add(text::logical_processors(), Some(c.logical.to_string()));
+            add(
+                text::virtualization(),
+                Some(if c.virtualization { text::enabled() } else { text::disabled() }.to_string()),
+            );
+            for (i, label) in [text::l1_cache(), text::l2_cache(), text::l3_cache()].into_iter().enumerate() {
+                add(label, (c.caches[i] > 0).then(|| format::bytes(c.caches[i])));
+            }
+        }
+        Device::Memory => {
+            let m = &hw.memory;
+            add(text::cpu_frequency(), m.speed.map(text::mega_transfers));
+            add(
+                text::slots_used(),
+                m.slots_used.zip(m.slots_total).map(|(u, t)| text::of(u, t)),
+            );
+            add(text::form_factor(), m.form_factor.map(str::to_string));
+        }
+        Device::Gpu => {
+            for g in &hw.gpus {
+                add(text::dedicated_gpu_memory(), Some(format::bytes(g.dedicated)));
+                add(text::shared_gpu_memory(), Some(format::bytes(g.shared)));
+            }
+        }
+        Device::Network => {
+            if let Some(n) = &hw.network {
+                add(text::adapter(), Some(n.adapter.clone()));
+                add(text::ipv4_address(), n.ipv4.map(|a| a.to_string()));
+                add(text::ipv6_address(), n.ipv6.map(|a| a.to_string()));
+            }
+        }
+        Device::Disk => {}
+    }
+    v
 }
 
 fn details(device: Device, snap: &Snapshot) -> Vec<String> {
@@ -97,7 +161,12 @@ fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
             color,
             chart: r.chart,
             fmt: r.fmt,
-            details: s.snap.map(|snap| details(device, snap)).unwrap_or_default(),
+            subtitle: s.hardware.and_then(|hw| subtitle(device, hw)),
+            details: {
+                let mut d = s.snap.map(|snap| details(device, snap)).unwrap_or_default();
+                d.extend(s.hardware.map(|hw| hardware_details(device, hw)).unwrap_or_default());
+                d
+            },
         }
     })
     .collect()
@@ -224,10 +293,12 @@ fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskManager>) -
                 .justify_between()
                 .items_end()
                 .child(
-                    div()
-                        .text_xs()
-                        .text_color(pal.text_secondary)
-                        .child(p.label.to_uppercase()),
+                    v_flex()
+                        .min_w_0()
+                        .child(div().text_xs().text_color(pal.text_secondary).child(p.label.to_uppercase()))
+                        .when_some(p.subtitle, |el, name| {
+                            el.child(div().text_sm().text_color(pal.text).truncate().child(name))
+                        }),
                 )
                 .child(div().text_2xl().text_color(value_color).child(p.value)),
         )
