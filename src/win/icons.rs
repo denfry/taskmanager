@@ -200,6 +200,11 @@ mod tests {
 
     #[test]
     fn a_program_without_its_own_icon_gets_the_generic_one() {
+        // SHGetFileInfo needs COM on its thread, as the icon worker sets it up (icons.rs); without it the generic
+        // icon was found only sometimes (it failed on the CI runner every time)
+        let _com = unsafe {
+            windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED)
+        };
         let windir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
         let host = Path::new(&windir).join(r"System32\ApplicationFrameHost.exe");
         assert!(
