@@ -43,6 +43,15 @@ Without it, Windows' display language is used. A missing text falls back to Engl
 - **Stalls are shown, not hidden.** The status bar shows how long each collection pass takes. When data is more than
   3 s old it says so.
 
+## One window
+
+A second start brings the running window forward (restoring it if minimized) and exits, so rustyfiles' Dock can
+start the add-on again and again. The first instance owns a named pipe, `\\.\pipe\rustyfiles-taskmanager-<user SID>`,
+that only the same user and SYSTEM can open and no remote client can reach; its medium integrity label lets an
+unelevated start reach an instance running as administrator. If the pipe can't be set up, a window opens anyway.
+"Run as administrator" passes the language and theme on and starts the new instance with `--after <pid>`, so it
+waits for the old window to close instead of handing the start back to it.
+
 ## Processes tab
 
 - Table with icon, name, PID, CPU, memory (private working set), I/O and network columns; click a column header to

@@ -21,6 +21,7 @@ mod snapshot;
 mod text;
 mod win;
 
+use futures::StreamExt as _;
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
@@ -29,6 +30,15 @@ fn main() {
     let args = args::parse(std::env::args().skip(1));
     i18n::init(args.lang.as_deref());
     let theme = args.theme.as_deref().map(look::rf_settings::ThemePref::from_setting);
+    if let Some(pid) = args.after {
+        win::single::wait_for_exit(pid);
+    }
+    let shows = match win::single::claim() {
+        win::single::Claim::Shown => return,
+        win::single::Claim::First(rx) => Some(rx),
+        win::single::Claim::Alone => None,
+    };
+    win::shell::set_restart_args(args.restart_args(std::process::id()));
 
     // gpui-kit 0.9.0 registers no icons on its own; the full catalogue, as rustyfiles does (the shield is not in the
     // default set). Icons are embedded in the exe and decoded only when drawn.
@@ -51,10 +61,23 @@ fn main() {
                 }),
                 ..base
             };
-            gpui_kit::open_window(options, cx, |window, cx| {
+            let (window, _) = gpui_kit::open_window(options, cx, |window, cx| {
                 cx.new(|cx| app::TaskManager::new(theme, window, cx))
             })
             .expect("open the main window");
             cx.activate(true);
+
+            // a later start (the Dock again, a second shortcut) brings this window forward, restoring it if minimized
+            if let Some(mut shows) = shows {
+                cx.spawn(async move |cx| {
+                    while shows.next().await.is_some() {
+                        let _ = window.update(cx, |_, window, cx| {
+                            window.activate_window();
+                            cx.activate(true);
+                        });
+                    }
+                })
+                .detach();
+            }
         });
 }

@@ -7,6 +7,22 @@ pub struct Args {
     pub lang: Option<String>,
     /// rustyfiles' `theme` setting; used while its settings.toml can't be found (see `look::watch`).
     pub theme: Option<String>,
+    /// `--after <pid>`: the instance that restarted this one as administrator; waited for before anything else.
+    pub after: Option<u32>,
+}
+
+impl Args {
+    /// The arguments for a new instance that replaces this one (the restart as administrator).
+    pub fn restart_args(&self, pid: u32) -> Vec<String> {
+        let mut v = Vec::new();
+        for (name, value) in [("--lang", &self.lang), ("--theme", &self.theme)] {
+            if let Some(value) = value {
+                v.extend([name.to_string(), value.clone()]);
+            }
+        }
+        v.extend(["--after".to_string(), pid.to_string()]);
+        v
+    }
 }
 
 pub fn parse(args: impl IntoIterator<Item = String>) -> Args {
@@ -17,6 +33,10 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Args {
             Some((n, v)) => (n.to_string(), Some(v.to_string())),
             None => (a, None),
         };
+        if name == "--after" {
+            out.after = inline.or_else(|| it.next_if(|v| !v.starts_with("--"))).and_then(|v| v.parse().ok());
+            continue;
+        }
         let slot = match name.as_str() {
             "--lang" => &mut out.lang,
             "--theme" => &mut out.theme,
@@ -44,6 +64,20 @@ mod tests {
         assert_eq!(p(&["--lang=de-DE"]).lang.as_deref(), Some("de-DE"));
         let a = p(&["--theme", "black", "--lang", "en"]);
         assert_eq!((a.theme.as_deref(), a.lang.as_deref()), (Some("black"), Some("en")));
+    }
+
+    #[test]
+    fn after_takes_a_pid() {
+        assert_eq!(p(&["--after", "1234"]).after, Some(1234));
+        assert_eq!(p(&["--after", "x"]).after, None);
+    }
+
+    /// What a restart as administrator passes on: the language and theme, never an old `--after`.
+    #[test]
+    fn restart_args_keep_language_and_theme() {
+        let a = p(&["--lang", "ru-RU", "--after", "9", "--theme", "dark"]);
+        assert_eq!(a.restart_args(42), vec!["--lang", "ru-RU", "--theme", "dark", "--after", "42"]);
+        assert_eq!(Args::default().restart_args(7), vec!["--after", "7"]);
     }
 
     #[test]
