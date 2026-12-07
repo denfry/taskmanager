@@ -21,6 +21,44 @@ pub fn reveal(path: &Path) -> std::io::Result<()> {
         .map(|_| ())
 }
 
+/// Searches the web for `query` in the default browser, as Task Manager's "Search online" does (with Bing).
+pub fn search_online(query: &str) {
+    let url = format!("https://www.bing.com/search?q={}", encode_query(query));
+    let wide: Vec<u16> = url.encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        ShellExecuteW(None, w!("open"), PCWSTR(wide.as_ptr()), None, None, SW_SHOWNORMAL);
+    }
+}
+
+/// Percent-encoding for a query string: letters, digits and `-._~` stay, a space is `+`, everything else is
+/// its UTF-8 bytes in `%XX`.
+fn encode_query(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() * 3);
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => out.push(b as char),
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+/// The file's Properties sheet, as Explorer shows it. The sheet runs on a thread of the shell's own; this thread
+/// only asks for it, with COM set up as the shell needs.
+pub fn properties(path: &Path) {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+    use windows::Win32::UI::Shell::{SHOP_FILEPATH, SHObjectProperties};
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    unsafe {
+        let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        let _ = SHObjectProperties(None, SHOP_FILEPATH, PCWSTR(wide.as_ptr()), PCWSTR::null());
+        if com {
+            CoUninitialize();
+        }
+    }
+}
+
 /// Whether taskmanager runs with an elevated (administrator) token.
 pub fn is_elevated() -> bool {
     unsafe {
@@ -81,6 +119,12 @@ pub fn relaunch_elevated() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_query_is_percent_encoded() {
+        assert_eq!(encode_query("chrome.exe Google Chrome"), "chrome.exe+Google+Chrome");
+        assert_eq!(encode_query("a&b=ц"), "a%26b%3D%D1%86");
+    }
 
     #[test]
     fn each_argument_is_quoted() {

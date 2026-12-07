@@ -264,6 +264,30 @@
   "en": "End all of the app's processes"
  },
  {
+  "id": "ac17e51b",
+  "key": "Efficiency mode",
+  "tr": "Efficiency mode",
+  "en": "Efficiency mode"
+ },
+ {
+  "id": "3134456c",
+  "key": "Search online",
+  "tr": "Search online",
+  "en": "Search online"
+ },
+ {
+  "id": "81c809fc",
+  "key": "Properties",
+  "tr": "Properties",
+  "en": "Properties"
+ },
+ {
+  "id": "1b4b5872",
+  "key": "Could not change efficiency mode of “{name}”: {why}.",
+  "tr": "Could not change efficiency mode of “{name}”: {why}.",
+  "en": "Could not change efficiency mode of “{name}”: {why}."
+ },
+ {
   "id": "cf93764a",
   "key": "End",
   "tr": "End",

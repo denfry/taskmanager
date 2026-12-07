@@ -11,7 +11,7 @@ use gpui_kit::*;
 
 use super::heat;
 use super::model::{Row, RowKey, Sort, SortKey, ViewMode, ViewState, build_rows};
-use super::view::{EndTask, EndTree, OpenLocation};
+use super::view::{Efficiency, EndTask, EndTree, OpenLocation, Properties, SearchOnline};
 use crate::format;
 use crate::icons::IconCache;
 use crate::look::palette::{MetricColors, Palette, metric_colors};
@@ -381,6 +381,16 @@ impl TableDelegate for ProcTable {
             .child(toggle)
             .child(picture)
             .child(div().truncate().child(row.name.clone()))
+            // Task Manager's green leaf: efficiency mode is on
+            .when(row.efficiency, |el| {
+                el.child(
+                    Icon::new(IconName::Info)
+                        .path("icons/leaf.svg")
+                        .xsmall()
+                        .text_color(self.metrics.disk)
+                        .flex_none(),
+                )
+            })
             .when(row.members > 1, |el| {
                 el.child(
                     div()
@@ -433,11 +443,14 @@ impl TableDelegate for ProcTable {
             Box::new(EndTask),
         )
         .menu(text::end_process_tree(), Box::new(EndTree))
+        .menu_with_check(text::efficiency_mode(), row.efficiency, Box::new(Efficiency))
         .separator()
         .menu_with_disabled(
             text::open_file_location(),
             Box::new(OpenLocation),
             row.exe.is_none(),
         )
+        .menu(text::search_online(), Box::new(SearchOnline))
+        .menu_with_disabled(text::properties(), Box::new(Properties), row.exe.is_none())
     }
 }

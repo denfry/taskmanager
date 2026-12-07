@@ -8,7 +8,11 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, GetProcessTimes, IsProcessCritical, OpenProcess,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE, TerminateProcess,
+    GetProcessInformation, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_ACCESS_RIGHTS,
+    PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, PROCESS_QUERY_INFORMATION,
+    PROCESS_QUERY_LIMITED_INFORMATION,
+    PROCESS_SET_INFORMATION, PROCESS_TERMINATE, ProcessPowerThrottling, SetPriorityClass, SetProcessInformation,
+    TerminateProcess,
 };
 use windows::core::BOOL;
 
@@ -51,13 +55,11 @@ impl Drop for Handle {
 }
 
 fn open(pid: u32) -> Result<Handle, KillError> {
-    unsafe {
-        OpenProcess(
-            PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION,
-            false,
-            pid,
-        )
-    }
+    open_with(pid, PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION)
+}
+
+fn open_with(pid: u32, access: PROCESS_ACCESS_RIGHTS) -> Result<Handle, KillError> {
+    unsafe { OpenProcess(access, false, pid) }
     .map(Handle)
     .map_err(|e| {
         if e.code() == ERROR_INVALID_PARAMETER.to_hresult() {
@@ -76,18 +78,9 @@ pub fn terminate(target: ProcKey) -> Result<(), KillError> {
         return Err(KillError::Protected);
     }
     let h = open(target.pid)?;
+    // the snapshot carries the same FILETIME, so the match is exact
+    check_identity(&h, target)?;
     unsafe {
-        let (mut created, mut exited, mut kernel, mut user) = Default::default();
-        if GetProcessTimes(h.0, &mut created, &mut exited, &mut kernel, &mut user).is_ok() {
-            // The snapshot carries the same FILETIME, so the match is exact.
-            if filetime_ticks(created) != target.start_time {
-                return Err(KillError::Reused);
-            }
-        }
-        let mut critical = BOOL(0);
-        if IsProcessCritical(h.0, &mut critical).is_ok() && critical.as_bool() {
-            return Err(KillError::Protected);
-        }
         TerminateProcess(h.0, 1).map_err(|e| {
             if e.code() == ERROR_ACCESS_DENIED.to_hresult() {
                 KillError::AccessDenied
@@ -96,6 +89,92 @@ pub fn terminate(target: ProcKey) -> Result<(), KillError> {
             }
         })
     }
+}
+
+/// The PID still belongs to the process the snapshot saw, and it is not one Windows must keep at full speed.
+fn check_identity(h: &Handle, target: ProcKey) -> Result<(), KillError> {
+    unsafe {
+        let (mut created, mut exited, mut kernel, mut user) = Default::default();
+        if GetProcessTimes(h.0, &mut created, &mut exited, &mut kernel, &mut user).is_ok()
+            && filetime_ticks(created) != target.start_time
+        {
+            return Err(KillError::Reused);
+        }
+        let mut critical = BOOL(0);
+        if IsProcessCritical(h.0, &mut critical).is_ok() && critical.as_bool() {
+            return Err(KillError::Protected);
+        }
+    }
+    Ok(())
+}
+
+/// Efficiency mode, as Windows 11's Task Manager sets it: EcoQoS (the process asks for the slowest, most frugal
+/// cores and clocks) and the idle priority class. Off gives back normal priority and lets Windows decide again.
+pub fn set_efficiency(target: ProcKey, on: bool) -> Result<(), KillError> {
+    if target.pid <= 4 {
+        return Err(KillError::Protected);
+    }
+    let h = open_with(target.pid, PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION)?;
+    check_identity(&h, target)?;
+    let state = PROCESS_POWER_THROTTLING_STATE {
+        Version: 1, // PROCESS_POWER_THROTTLING_CURRENT_VERSION
+        ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+        StateMask: if on { PROCESS_POWER_THROTTLING_EXECUTION_SPEED } else { 0 },
+    };
+    let denied = |e: windows::core::Error| {
+        if e.code() == ERROR_ACCESS_DENIED.to_hresult() {
+            KillError::AccessDenied
+        } else {
+            KillError::Other(e.message())
+        }
+    };
+    unsafe {
+        SetProcessInformation(
+            h.0,
+            ProcessPowerThrottling,
+            (&state as *const PROCESS_POWER_THROTTLING_STATE).cast(),
+            size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+        )
+        .map_err(denied)?;
+        SetPriorityClass(h.0, if on { IDLE_PRIORITY_CLASS } else { NORMAL_PRIORITY_CLASS }).map_err(denied)
+    }
+}
+
+pub fn set_efficiency_all(targets: &[ProcKey], on: bool) -> KillReport {
+    let mut report = KillReport::default();
+    for t in targets {
+        match set_efficiency(*t, on) {
+            Ok(()) => report.ended += 1,
+            Err(KillError::Gone | KillError::Reused) => report.already_gone += 1,
+            Err(e) => report.failed.push((*t, e)),
+        }
+    }
+    report
+}
+
+/// Whether a process is in efficiency mode: EcoQoS asked for. `None` where Windows can't say: reading the state
+/// is refused on Windows 10 (E_INVALIDARG), though setting it works. Only worth asking about processes at idle
+/// base priority (the collector reads that for every process anyway), so this opens a handful of processes a second.
+pub fn in_efficiency_mode(pid: u32) -> Option<bool> {
+    // reading the state needs the full query right, not the limited one
+    let h = open_with(pid, PROCESS_QUERY_INFORMATION).ok()?;
+    let mut state = PROCESS_POWER_THROTTLING_STATE {
+        Version: 1,
+        ..Default::default()
+    };
+    unsafe {
+        GetProcessInformation(
+            h.0,
+            ProcessPowerThrottling,
+            (&mut state as *mut PROCESS_POWER_THROTTLING_STATE).cast(),
+            size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+        )
+    }
+    .ok()?;
+    Some(
+        state.ControlMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED != 0
+            && state.StateMask & PROCESS_POWER_THROTTLING_EXECUTION_SPEED != 0,
+    )
 }
 
 /// The outcome of ending a set of processes, for one message to the user.
@@ -155,6 +234,29 @@ mod tests {
             child.try_wait().unwrap().is_none(),
             "the process must still be running"
         );
+        child.kill().unwrap();
+        let _ = child.wait();
+    }
+
+    #[test]
+    fn efficiency_mode_goes_on_and_off() {
+        let mut child = std::process::Command::new("cmd")
+            .args(["/c", "ping -n 30 127.0.0.1 >nul"])
+            .spawn()
+            .unwrap();
+        let start_time = crate::win::sysproc::processes(&mut Vec::new())
+            .unwrap()
+            .into_iter()
+            .find(|p| p.pid == child.id())
+            .unwrap()
+            .create_time;
+        let key = ProcKey { pid: child.id(), start_time };
+        // Windows 10 sets the state but can't read it back (None): then only the setting is checked
+        assert_eq!(set_efficiency(key, true), Ok(()));
+        assert_ne!(in_efficiency_mode(child.id()), Some(false));
+        assert_eq!(set_efficiency(key, false), Ok(()));
+        assert_ne!(in_efficiency_mode(child.id()), Some(true));
+        assert_eq!(set_efficiency(ProcKey { pid: child.id(), start_time: 1 }, true), Err(KillError::Reused));
         child.kill().unwrap();
         let _ = child.wait();
     }

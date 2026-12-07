@@ -20,9 +20,9 @@ use crate::icons::IconCache;
 use crate::look::Look;
 use crate::snapshot::{ProcKey, Snapshot};
 use crate::text;
-use crate::win::process::{KillReport, terminate_all};
+use crate::win::process::{KillReport, set_efficiency_all, terminate_all};
 
-crate::actions!(taskmanager, [EndTask, EndTree, OpenLocation]);
+crate::actions!(taskmanager, [EndTask, EndTree, OpenLocation, Efficiency, SearchOnline, Properties]);
 
 const CONTEXT: &str = "Processes";
 
@@ -196,6 +196,59 @@ impl ProcessesView {
         });
     }
 
+    /// Efficiency mode for the selected process or every process of the selected app: on when it is off, as Task
+    /// Manager's button toggles it.
+    fn efficiency(&mut self, _: &Efficiency, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((snap, key, name)) = self.selection(cx) else {
+            return;
+        };
+        let on = !self.table.read(cx).delegate().selected_row().is_some_and(|r| r.efficiency);
+        let targets = row_targets(&snap, &key);
+        if targets.is_empty() {
+            return;
+        }
+        let elevated = self.elevated;
+        let job = crate::blocking::run("taskmanager-efficiency", move || set_efficiency_all(&targets, on));
+        cx.spawn_in(window, async move |_, cx| {
+            let Some(report) = job.await else { return };
+            let Some((_, why)) = report.failed.first() else { return };
+            let mut msg = text::efficiency_failed(&name, &why.to_string());
+            if report.needs_admin() && !elevated {
+                msg += " ";
+                msg += text::restart_as_admin_hint();
+            }
+            let _ = cx.update(|window, cx| window.push_notification(Notification::error(msg), cx));
+        })
+        .detach();
+    }
+
+    /// The program's name searched for on the web, as Task Manager's "Search online".
+    fn search_online(&mut self, _: &SearchOnline, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.table.read(cx).delegate().selected_row().cloned() else {
+            return;
+        };
+        let file = row.exe.as_ref().and_then(|e| e.file_name()).map(|f| f.to_string_lossy().into_owned());
+        let query = match file {
+            Some(f) if f != row.name => format!("{f} {}", row.name),
+            Some(f) => f,
+            None => row.name.clone(),
+        };
+        // fire and forget: the thread starts at once, and there is no answer to wait for
+        drop(crate::blocking::run("taskmanager-search", move || crate::win::shell::search_online(&query)));
+    }
+
+    /// The program file's Properties sheet.
+    fn properties(&mut self, _: &Properties, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.table.read(cx).delegate().selected_row().cloned() else {
+            return;
+        };
+        let Some(exe) = row.exe else {
+            window.push_notification(Notification::warning(text::path_hidden(&row.name)), cx);
+            return;
+        };
+        drop(crate::blocking::run("taskmanager-properties", move || crate::win::shell::properties(&exe)));
+    }
+
     fn end(&mut self, targets: Vec<ProcKey>, window: &mut Window, cx: &mut Context<Self>) {
         let job = crate::blocking::run("taskmanager-end", move || terminate_all(&targets));
         cx.spawn_in(window, async move |this, cx| {
@@ -266,7 +319,9 @@ impl Render for ProcessesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let d = self.table.read(cx).delegate();
         let mode = d.view.mode;
-        let has_selection = d.selected_row().is_some();
+        // a section's heading is not a process: nothing to end or change
+        let has_selection = d.selected_row().is_some_and(|r| !matches!(r.key, RowKey::Section(_)));
+        let efficient = d.selected_row().is_some_and(|r| r.efficiency);
         let has_exe = d.selected_row().is_some_and(|r| r.exe.is_some());
 
         let border = self.look.map_or(cx.theme().border, |l| l.palette.border);
@@ -286,6 +341,9 @@ impl Render for ProcessesView {
             .on_action(cx.listener(Self::end_task))
             .on_action(cx.listener(Self::end_tree))
             .on_action(cx.listener(Self::open_location))
+            .on_action(cx.listener(Self::efficiency))
+            .on_action(cx.listener(Self::search_online))
+            .on_action(cx.listener(Self::properties))
             .child(
                 h_flex()
                     .gap_2()
@@ -311,6 +369,16 @@ impl Render for ProcessesView {
                             .child(mode_button("mode-tree", text::mode_tree(), ViewMode::Tree)),
                     )
                     .child(div().flex_1())
+                    .child(
+                        Button::new("efficiency")
+                            .label(text::efficiency_mode())
+                            .icon(Icon::new(IconName::Info).path("icons/leaf.svg"))
+                            .small()
+                            .ghost()
+                            .selected(efficient)
+                            .disabled(!has_selection)
+                            .on_click(cx.listener(|this, _, window, cx| this.efficiency(&Efficiency, window, cx))),
+                    )
                     .child(
                         Button::new("reveal")
                             .label(text::open_location())

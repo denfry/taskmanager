@@ -192,6 +192,20 @@ pub fn end_app() -> &'static str {
     t!("End all of the app's processes")
 }
 
+pub fn efficiency_mode() -> &'static str {
+    t!("Efficiency mode")
+}
+pub fn search_online() -> &'static str {
+    t!("Search online")
+}
+pub fn properties() -> &'static str {
+    t!("Properties")
+}
+
+pub fn efficiency_failed(name: &str, why: &str) -> String {
+    fill(t!("Could not change efficiency mode of “{name}”: {why}."), &[("name", name), ("why", why)])
+}
+
 // Ending processes
 pub fn end() -> &'static str {
     t!("End")

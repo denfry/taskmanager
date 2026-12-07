@@ -30,6 +30,8 @@ pub struct RawProc {
     /// Bytes read + written through any handle: files, devices and pipes, not only the disk.
     pub io_bytes: u64,
     pub threads: u32,
+    /// 4 is the idle priority class, which efficiency mode sets.
+    pub base_priority: i32,
 }
 
 /// `UNICODE_STRING`
@@ -129,6 +131,7 @@ fn parse(data: &[u8]) -> Vec<RawProc> {
             private_ws: e.working_set_private_size as u64,
             io_bytes: (e.read_transfer_count as u64).saturating_add(e.write_transfer_count as u64),
             threads: e.number_of_threads,
+            base_priority: e.base_priority,
         });
         if e.next_entry_offset == 0 {
             break;

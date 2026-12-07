@@ -70,6 +70,10 @@ waits for the old window to close instead of handing the start back to it.
 - Before terminating, the PID is checked against the process creation time, so a PID that was reused after the
   snapshot is never terminated by mistake. Critical system processes and taskmanager itself are refused.
 - "Open file location" opens Explorer with the executable selected.
+- Efficiency mode, as in Windows 11: EcoQoS and the idle priority class for the process (or every process of an
+  app), from the toolbar or the context menu; a green leaf marks it. Windows 10 can set it but not report it, so
+  there the leaf follows the idle priority class.
+- The context menu also has Search online (Bing, as Task Manager) and the program file's Properties.
 - When access is denied, the message says administrator rights are needed. The sidebar's bottom item restarts
   taskmanager elevated.
 - The status line shows the process count, how long a collection pass takes, and what taskmanager itself costs.

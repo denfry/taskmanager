@@ -153,6 +153,11 @@ impl Collector {
                 name: r.name,
                 description,
                 has_window: windows.contains(&r.pid),
+                // Only idle-priority processes can be in efficiency mode, and the few there are asked. Where Windows
+                // can't tell (Windows 10), the idle priority efficiency mode sets is taken as the sign.
+                efficiency: r.base_priority == 4
+                    && r.pid > 4
+                    && crate::win::process::in_efficiency_mode(r.pid).unwrap_or(true),
                 windows_component,
                 exe,
                 start_time: r.create_time,

@@ -15,6 +15,8 @@ pub struct ProcInfo {
     /// The program's own name from its version resource ("Google Chrome"), shown in place of the file name where
     /// the table shows applications.
     pub description: Option<Arc<str>>,
+    /// Efficiency mode is on (EcoQoS): Task Manager's green leaf.
+    pub efficiency: bool,
     /// The process has a window the user can switch to: it is an app, in Task Manager's words.
     pub has_window: bool,
     /// Its program is part of Windows (in the Windows folder, or not readable at all unelevated).
