@@ -6,7 +6,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::app::{Device, TaskManager};
+use crate::app::{Device, TaskManager, device_color, device_label, devices};
 use crate::chart::sparkline::sparkline;
 use crate::format;
 use crate::history::{Histories, POINTS};
@@ -32,7 +32,7 @@ pub struct PerfState<'a> {
 
 struct Panel {
     device: Device,
-    label: &'static str,
+    label: String,
     value: String,
     color: Hsla,
     /// The minute and the chart's top; `None` while the device has no data: the panel says so instead of drawing an
@@ -48,10 +48,7 @@ fn subtitle(device: Device, hw: &Hardware) -> Option<String> {
     match device {
         Device::Cpu => hw.cpu.name.clone(),
         Device::Memory => hw.memory.installed.map(format::bytes),
-        Device::Disk => {
-            let models: Vec<&str> = hw.disks.iter().filter_map(|d| d.model.as_deref()).collect();
-            (!models.is_empty()).then(|| models.join(", "))
-        }
+        Device::Disk(n) => hw.disks.iter().find(|d| d.number == n).and_then(|d| d.model.clone()),
         Device::Network => hw.network.as_ref().map(|n| n.name.clone()),
         Device::Gpu => (!hw.gpus.is_empty()).then(|| hw.gpus.iter().map(|g| g.name.as_str()).collect::<Vec<_>>().join(", ")),
     }
@@ -105,18 +102,11 @@ fn hardware_details(device: Device, hw: &Hardware) -> Vec<String> {
                 add(text::ipv6_address(), n.ipv6.map(|a| a.to_string()));
             }
         }
-        Device::Disk => {
-            // one line per physical disk, as Task Manager has a panel per disk: "Disk 1 (C:)  Patriot M.2 P300 ·
-            // SSD (NVMe) · 238 GB · system disk"
-            for d in &hw.disks {
-                let mut parts: Vec<String> = Vec::new();
-                parts.extend(d.model.clone());
-                parts.extend(d.kind.clone());
-                parts.extend(d.size.map(format::bytes));
-                if d.system {
-                    parts.push(text::system_disk().to_string());
-                }
-                add(&text::disk_label(d.number, &d.letters), (!parts.is_empty()).then(|| parts.join(" · ")));
+        Device::Disk(n) => {
+            if let Some(d) = hw.disks.iter().find(|d| d.number == n) {
+                add(text::capacity(), d.size.map(format::bytes));
+                add(text::disk_type(), d.kind.clone());
+                add(text::system_disk(), Some(if d.system { text::yes() } else { text::no() }.to_string()));
             }
         }
     }
@@ -145,10 +135,15 @@ fn details(device: Device, snap: &Snapshot) -> Vec<String> {
             ),
             text::detail(text::mem_cached(), &opt(snap.mem_cached.map(format::bytes))),
         ],
-        Device::Disk => vec![text::detail(
-            text::disk_active_time(),
-            &opt(d.disk_active.map(format::percent)),
-        )],
+        Device::Disk(n) => match d.disks.iter().find(|disk| disk.number == n) {
+            Some(disk) => vec![
+                text::detail(text::disk_active_time(), &format::percent(disk.active)),
+                text::detail(text::read_speed(), &format::rate(disk.read_bps)),
+                text::detail(text::write_speed(), &format::rate(disk.write_bps)),
+                text::detail(text::response_time(), &text::milliseconds(disk.response_ms)),
+            ],
+            None => Vec::new(),
+        },
         Device::Network => vec![
             text::detail(text::net_received(), &opt(d.net_rx_bps.map(|b| format::bits(b * 8)))),
             text::detail(text::net_sent(), &opt(d.net_tx_bps.map(|b| format::bits(b * 8)))),
@@ -158,26 +153,19 @@ fn details(device: Device, snap: &Snapshot) -> Vec<String> {
 }
 
 fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
-    let m = look.metrics;
-    [
-        (Device::Cpu, text::card_cpu(), m.cpu),
-        (Device::Memory, text::card_memory(), m.memory),
-        (Device::Disk, text::card_disk(), m.disk),
-        (Device::Network, text::card_network(), m.network),
-        (Device::Gpu, text::card_gpu(), m.gpu),
-    ]
+    devices(s.snap)
     .into_iter()
-    .map(|(device, label, color)| {
+    .map(|device| {
         let r = s.histories.reading(device);
         Panel {
             device,
-            label,
+            label: device_label(device, s.snap),
             // the memory panel heads with "used / total", as Task Manager's
             value: match (device, s.snap) {
                 (Device::Memory, Some(snap)) => format::used_of_total(snap.mem_used, snap.mem_total),
                 _ => r.value,
             },
-            color,
+            color: device_color(device, &look.metrics),
             chart: r.chart,
             fmt: r.fmt,
             subtitle: s.hardware.and_then(|hw| subtitle(device, hw)),
@@ -222,7 +210,7 @@ fn chart(
     pal: &crate::look::palette::Palette,
 ) -> AnyElement {
     let hover = AreaChart::new(padded(&values))
-        .id(("perf-chart", device as usize))
+        .id(("perf-chart", device.id()))
         // the x labels are hidden; they name each point for the tooltip
         .x(|d: &Point| SharedString::from(text::seconds_ago(POINTS - 1 - d.0)))
         .y(|d: &Point| d.1.unwrap_or(0.0))
@@ -294,7 +282,7 @@ fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskManager>) -
             .into_any_element(),
     };
     v_flex()
-        .id(("perf-panel", device as usize))
+        .id(("perf-panel", device.id()))
         .gap_2()
         .p_3()
         .rounded_lg()
@@ -344,12 +332,15 @@ pub fn render(
     cx: &mut Context<TaskManager>,
 ) -> AnyElement {
     let expanded = s.expanded;
-    let items = panels(&s, look)
+    let panels = panels(&s, look);
+    // two columns; the GPU panel, last, takes the whole row when it would be alone in it, and an open panel does
+    let odd = panels.len() % 2 == 1;
+    let items = panels
         .into_iter()
         .map(|p| {
             let open = expanded == Some(p.device);
             // two columns; the GPU panel and an open panel take the whole row
-            let full = open || p.device == Device::Gpu;
+            let full = open || (p.device == Device::Gpu && odd);
             div()
                 .p_1()
                 .w(relative(if full { 1.0 } else { 0.5 }))

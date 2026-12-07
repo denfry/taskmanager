@@ -9,8 +9,7 @@ use crate::snapshot::Snapshot;
 /// One minute at one snapshot a second.
 pub const POINTS: usize = 60;
 
-/// Rate charts never scale below these, so an idle disk or network is a flat line at the bottom, not magnified noise.
-pub const DISK_FLOOR: f64 = 1_048_576.0; // 1 MB/s, in bytes per second
+/// The network chart never scales below this, so an idle network is a flat line at the bottom, not magnified noise.
 pub const NET_FLOOR: f64 = 1_000_000.0; // 1 Mbit/s, in bits per second
 
 #[derive(Clone, Debug, Default)]
@@ -64,13 +63,15 @@ pub struct Reading {
     pub fmt: fn(f32) -> String,
 }
 
+static EMPTY: History = History { points: VecDeque::new() };
+
 /// Every device's minute.
 #[derive(Clone, Debug, Default)]
 pub struct Histories {
     pub cpu: History,
     pub mem: History,
-    /// Bytes per second.
-    pub disk: History,
+    /// Each disk's active time, by its number.
+    pub disks: std::collections::HashMap<u32, History>,
     /// Bits per second, received + sent.
     pub net: History,
     pub gpu: History,
@@ -83,9 +84,11 @@ impl Histories {
             self.mem.push((s.mem_used as f64 / s.mem_total as f64 * 100.0) as f32);
         }
         let d = &s.devices;
-        if let Some(v) = d.disk_bps {
-            self.disk.push(v as f32);
+        for disk in &d.disks {
+            self.disks.entry(disk.number).or_default().push(disk.active);
         }
+        // a disk taken out leaves the list
+        self.disks.retain(|n, _| d.disks.iter().any(|disk| disk.number == *n));
         if let (Some(rx), Some(tx)) = (d.net_rx_bps, d.net_tx_bps) {
             self.net.push(rx.saturating_add(tx).saturating_mul(8) as f32);
         }
@@ -98,9 +101,6 @@ impl Histories {
         fn percent(v: f32) -> String {
             format::percent(v)
         }
-        fn bytes(v: f32) -> String {
-            format::rate(v as u64)
-        }
         fn bits(v: f32) -> String {
             format::bits(v as u64)
         }
@@ -108,11 +108,11 @@ impl Histories {
             Device::Cpu => (&self.cpu, percent, 100.0),
             Device::Memory => (&self.mem, percent, 100.0),
             Device::Gpu => (&self.gpu, percent, 100.0),
-            // in MiB, the unit the rate is written in, so the top reads 5 MB/s, not 4.8
-            Device::Disk => {
-                let mib = DISK_FLOOR;
-                (&self.disk, bytes, (nice_ceiling(self.disk.max() as f64 / mib, 1.0) * mib) as f32)
-            }
+            // the disk's active time, as Task Manager charts it
+            Device::Disk(n) => match self.disks.get(&n) {
+                Some(h) => (h, percent, 100.0),
+                None => (&EMPTY, percent, 100.0),
+            },
             Device::Network => (&self.net, bits, nice_ceiling(self.net.max() as f64, NET_FLOOR) as f32),
         };
         Reading {
@@ -167,9 +167,10 @@ mod tests {
     #[test]
     fn rate_charts_scale_to_a_nice_ceiling() {
         let mut h = Histories::default();
-        h.disk.push(3.0 * 1_048_576.0);
-        let r = h.reading(Device::Disk);
-        assert_eq!(r.chart.unwrap().1, 5.0 * 1_048_576.0);
+        h.disks.entry(1).or_default().push(30.0);
+        let r = h.reading(Device::Disk(1));
+        assert_eq!((r.chart.unwrap().1, r.value.as_str()), (100.0, "30.0%"));
+        assert!(h.reading(Device::Disk(7)).chart.is_none());
         h.net.push(10.0);
         assert_eq!(h.reading(Device::Network).chart.unwrap().1, NET_FLOOR as f32);
     }
@@ -185,7 +186,7 @@ mod tests {
 
     #[test]
     fn all_zero_uses_the_floor() {
-        assert_eq!(nice_ceiling(0.0, DISK_FLOOR), DISK_FLOOR);
+        assert_eq!(nice_ceiling(0.0, NET_FLOOR), NET_FLOOR);
         assert_eq!(nice_ceiling(f64::NAN, NET_FLOOR), NET_FLOOR);
         assert_eq!(nice_ceiling(-5.0, NET_FLOOR), NET_FLOOR);
         assert_eq!(nice_ceiling(f64::INFINITY, NET_FLOOR), NET_FLOOR);

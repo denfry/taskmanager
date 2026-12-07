@@ -57,14 +57,64 @@ impl Page {
     }
 }
 
-/// A device with its own card in the sidebar and its own panel on the Performance page.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// A device with its own card in the sidebar and its own panel on the Performance page. Each physical disk is one,
+/// by Windows' number for it, as in Task Manager.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Device {
     Cpu,
     Memory,
-    Disk,
+    Disk(u32),
     Network,
     Gpu,
+}
+
+impl Device {
+    /// A number of its own, for element ids.
+    pub fn id(self) -> usize {
+        match self {
+            Device::Cpu => 0,
+            Device::Memory => 1,
+            Device::Network => 2,
+            Device::Gpu => 3,
+            Device::Disk(n) => 100 + n as usize,
+        }
+    }
+}
+
+/// The devices in Task Manager's order: processor, memory, each disk, network, graphics. The disks are those the
+/// latest snapshot has counters for.
+pub fn devices(snap: Option<&Snapshot>) -> Vec<Device> {
+    let mut v = vec![Device::Cpu, Device::Memory];
+    v.extend(snap.into_iter().flat_map(|s| s.devices.disks.iter().map(|d| Device::Disk(d.number))));
+    v.extend([Device::Network, Device::Gpu]);
+    v
+}
+
+/// A device's name on its card and panel: "Disk 1 (C:)" for a disk.
+pub fn device_label(device: Device, snap: Option<&Snapshot>) -> String {
+    match device {
+        Device::Cpu => text::card_cpu().into(),
+        Device::Memory => text::card_memory().into(),
+        Device::Network => text::card_network().into(),
+        Device::Gpu => text::card_gpu().into(),
+        Device::Disk(n) => {
+            let letters = snap
+                .and_then(|s| s.devices.disks.iter().find(|d| d.number == n))
+                .map(|d| d.letters.clone())
+                .unwrap_or_default();
+            text::disk_label(n, &letters)
+        }
+    }
+}
+
+pub fn device_color(device: Device, m: &crate::look::palette::MetricColors) -> Hsla {
+    match device {
+        Device::Cpu => m.cpu,
+        Device::Memory => m.memory,
+        Device::Disk(_) => m.disk,
+        Device::Network => m.network,
+        Device::Gpu => m.gpu,
+    }
 }
 
 pub struct TaskManager {
@@ -210,26 +260,20 @@ impl TaskManager {
     }
 
     fn cards(&self) -> Vec<Card> {
-        let m = self.look.metrics;
-        [
-            (Device::Cpu, text::card_cpu(), m.cpu),
-            (Device::Memory, text::card_memory(), m.memory),
-            (Device::Disk, text::card_disk(), m.disk),
-            (Device::Network, text::card_network(), m.network),
-            (Device::Gpu, text::card_gpu(), m.gpu),
-        ]
-        .into_iter()
-        .map(|(device, label, color)| {
-            let r = self.histories.reading(device);
-            Card {
-                device,
-                label,
-                value: r.value,
-                color,
-                chart: r.chart,
-            }
-        })
-        .collect()
+        let snap = self.last.as_deref();
+        devices(snap)
+            .into_iter()
+            .map(|device| {
+                let r = self.histories.reading(device);
+                Card {
+                    device,
+                    label: device_label(device, snap),
+                    value: r.value,
+                    color: device_color(device, &self.look.metrics),
+                    chart: r.chart,
+                }
+            })
+            .collect()
     }
 
     pub fn relaunch_elevated(&mut self, window: &mut Window, cx: &mut Context<Self>) {

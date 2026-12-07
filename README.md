@@ -85,8 +85,12 @@ The network column shows `—` for now. Per-process traffic needs an ETW session
 Every device at once, each with its last 60 seconds as a chart. Click a panel (or its sidebar card) to open it full
 width with details; click again or press Esc to close it.
 
+Each physical disk has its own card and panel, as in Task Manager: "Disk 1 (C:)" with its model, its active time as
+the headline and the chart, and read and write speed, average response time, capacity, type and whether Windows is on
+it.
+
 The numbers are Windows' own performance counters, the ones its Task Manager reads, all available without
-administrator rights (`src/win/pdh.rs`): disk read + write and active time for all physical disks together, network
+administrator rights (`src/win/pdh.rs`): each physical disk's active time, read and write speed and response time, network
 received + sent for all adapters in bits per second, GPU as the busiest engine of any adapter, and the processors'
 current speed. Committed and cached memory come from `GetPerformanceInfo`. Disk and network charts scale to the
 nearest 1, 2 or 5 × 10ⁿ above the minute's peak, never below 1 MB/s or 1 Mbps. A value that can't be read yet (a rate

@@ -22,7 +22,7 @@ pub struct SidebarState {
 /// `—` and no line, never an invented number.
 pub struct Card {
     pub device: Device,
-    pub label: &'static str,
+    pub label: String,
     pub value: String,
     pub color: Hsla,
     pub chart: Option<(Vec<f32>, f32)>,
@@ -32,7 +32,7 @@ fn card(c: Card, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
     let p = &look.palette;
     let device = c.device;
     v_flex()
-        .id(c.label)
+        .id(("card", device.id()))
         .gap_1()
         .px_2()
         .py_1p5()

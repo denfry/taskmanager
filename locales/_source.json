@@ -48,12 +48,6 @@
   "en": "Memory"
  },
  {
-  "id": "aeba40c4",
-  "key": "Disk",
-  "tr": "Disk",
-  "en": "Disk"
- },
- {
   "id": "6974ad65",
   "key": "Network",
   "tr": "Network",
@@ -564,10 +558,58 @@
   "en": "Link speed"
  },
  {
-  "id": "bae961a9",
-  "key": "system disk",
-  "tr": "system disk",
-  "en": "system disk"
+  "id": "ea8fd249",
+  "key": "System disk",
+  "tr": "System disk",
+  "en": "System disk"
+ },
+ {
+  "id": "666490a9",
+  "key": "Capacity",
+  "tr": "Capacity",
+  "en": "Capacity"
+ },
+ {
+  "id": "d155d06d",
+  "key": "Type",
+  "tr": "Type",
+  "en": "Type"
+ },
+ {
+  "id": "71f1597a",
+  "key": "Read speed",
+  "tr": "Read speed",
+  "en": "Read speed"
+ },
+ {
+  "id": "2400e6df",
+  "key": "Write speed",
+  "tr": "Write speed",
+  "en": "Write speed"
+ },
+ {
+  "id": "29a22bd4",
+  "key": "Average response time",
+  "tr": "Average response time",
+  "en": "Average response time"
+ },
+ {
+  "id": "b3a43630",
+  "key": "Yes",
+  "tr": "Yes",
+  "en": "Yes"
+ },
+ {
+  "id": "61e6be1a",
+  "key": "No",
+  "tr": "No",
+  "en": "No"
+ },
+ {
+  "id": "230930ad",
+  "key": "{n} ms",
+  "tr": "{n} ms",
+  "en": "{n} ms"
  },
  {
   "id": "944b06f4",

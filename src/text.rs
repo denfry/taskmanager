@@ -32,9 +32,6 @@ pub fn card_cpu() -> &'static str {
 pub fn card_memory() -> &'static str {
     t!("Memory")
 }
-pub fn card_disk() -> &'static str {
-    t!("Disk")
-}
 pub fn card_network() -> &'static str {
     t!("Network")
 }
@@ -116,7 +113,33 @@ pub fn link_speed() -> &'static str {
     t!("Link speed")
 }
 pub fn system_disk() -> &'static str {
-    t!("system disk")
+    t!("System disk")
+}
+pub fn capacity() -> &'static str {
+    t!("Capacity")
+}
+pub fn disk_type() -> &'static str {
+    t!("Type")
+}
+pub fn read_speed() -> &'static str {
+    t!("Read speed")
+}
+pub fn write_speed() -> &'static str {
+    t!("Write speed")
+}
+pub fn response_time() -> &'static str {
+    t!("Average response time")
+}
+pub fn yes() -> &'static str {
+    t!("Yes")
+}
+pub fn no() -> &'static str {
+    t!("No")
+}
+/// "1.4 ms", and "0.04 ms" below one: a fast disk answers in hundredths of a millisecond, and "0.0" would hide it.
+pub fn milliseconds(ms: f32) -> String {
+    let v = crate::format::decimal(if ms < 1.0 { format!("{ms:.2}") } else { format!("{ms:.1}") });
+    fill(t!("{n} ms"), &[("n", &v)])
 }
 /// "Disk 1 (C: D:)": Windows' number for a disk and the drive letters on it.
 pub fn disk_label(n: u32, letters: &[char]) -> String {

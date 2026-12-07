@@ -16,12 +16,25 @@ use windows::core::{HSTRING, PCWSTR};
 /// Values above 100 are kept (a core boosting past its base speed reports more than 100 % performance).
 const NOCAP100: u32 = 0x8000;
 
+/// One physical disk's load, as Task Manager shows it on the disk's own panel.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DiskLoad {
+    /// Windows' number for the disk ("Disk 1").
+    pub number: u32,
+    /// The drive letters of its volumes, as the counter's instance names them ("1 C: E:").
+    pub letters: Vec<char>,
+    /// The share of time the disk was busy, 0..=100.
+    pub active: f32,
+    pub read_bps: u64,
+    pub write_bps: u64,
+    /// How long a transfer took on average, milliseconds.
+    pub response_ms: f32,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DeviceLoad {
-    /// All physical disks together, bytes read + written per second.
-    pub disk_bps: Option<u64>,
-    /// The share of time the disks were busy, 0..=100.
-    pub disk_active: Option<f32>,
+    /// Each physical disk, by number; empty until the rates have two samples.
+    pub disks: Vec<DiskLoad>,
     /// All network adapters together, bytes per second.
     pub net_rx_bps: Option<u64>,
     pub net_tx_bps: Option<u64>,
@@ -36,8 +49,10 @@ pub struct DeviceLoad {
 
 pub struct Counters {
     query: PDH_HQUERY,
-    disk_bytes: Option<PDH_HCOUNTER>,
     disk_idle: Option<PDH_HCOUNTER>,
+    disk_read: Option<PDH_HCOUNTER>,
+    disk_write: Option<PDH_HCOUNTER>,
+    disk_response: Option<PDH_HCOUNTER>,
     net_rx: Option<PDH_HCOUNTER>,
     net_tx: Option<PDH_HCOUNTER>,
     gpu: Option<PDH_HCOUNTER>,
@@ -68,8 +83,10 @@ impl Counters {
             }
         };
         Some(Counters {
-            disk_bytes: add(r"\PhysicalDisk(_Total)\Disk Bytes/sec"),
-            disk_idle: add(r"\PhysicalDisk(_Total)\% Idle Time"),
+            disk_idle: add(r"\PhysicalDisk(*)\% Idle Time"),
+            disk_read: add(r"\PhysicalDisk(*)\Disk Read Bytes/sec"),
+            disk_write: add(r"\PhysicalDisk(*)\Disk Write Bytes/sec"),
+            disk_response: add(r"\PhysicalDisk(*)\Avg. Disk sec/Transfer"),
             net_rx: add(r"\Network Interface(*)\Bytes Received/sec"),
             net_tx: add(r"\Network Interface(*)\Bytes Sent/sec"),
             gpu: add(r"\GPU Engine(*)\Utilization Percentage"),
@@ -83,13 +100,16 @@ impl Counters {
         if unsafe { PdhCollectQueryData(self.query) } != 0 {
             return DeviceLoad::default();
         }
-        let disk_idle = value(self.disk_idle, NOCAP100);
         let gpu = array(self.gpu);
         let freq = value(self.cpu_freq, 0);
         let perf = value(self.cpu_perf, NOCAP100);
         DeviceLoad {
-            disk_bps: value(self.disk_bytes, 0).map(to_u64),
-            disk_active: disk_idle.map(|idle| (100.0 - idle).clamp(0.0, 100.0) as f32),
+            disks: disks(
+                array_with(self.disk_idle, NOCAP100),
+                array(self.disk_read),
+                array(self.disk_write),
+                array(self.disk_response),
+            ),
             net_rx_bps: array(self.net_rx).map(|v| to_u64(v.iter().map(|(_, x)| x).sum())),
             net_tx_bps: array(self.net_tx).map(|v| to_u64(v.iter().map(|(_, x)| x).sum())),
             gpu: gpu.as_deref().map(busiest_engine),
@@ -122,16 +142,21 @@ fn value(counter: Option<PDH_HCOUNTER>, extra: u32) -> Option<f64> {
 /// Every instance of a wildcard counter, by instance name. Instances come and go (a process starts using the GPU),
 /// and PDH lists the current ones on each collection.
 fn array(counter: Option<PDH_HCOUNTER>) -> Option<Vec<(String, f64)>> {
+    array_with(counter, 0)
+}
+
+fn array_with(counter: Option<PDH_HCOUNTER>, extra: u32) -> Option<Vec<(String, f64)>> {
     let counter = counter?;
+    let fmt = PDH_FMT(PDH_FMT_DOUBLE.0 | extra);
     let (mut size, mut count) = (0u32, 0u32);
-    let status = unsafe { PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &mut size, &mut count, None) };
+    let status = unsafe { PdhGetFormattedCounterArrayW(counter, fmt, &mut size, &mut count, None) };
     if status != PDH_MORE_DATA || size == 0 {
         return (status == 0).then(Vec::new);
     }
     // the names live in the same buffer, after the items
     let mut buf = vec![0u64; (size as usize).div_ceil(8)];
     let items = buf.as_mut_ptr().cast::<PDH_FMT_COUNTERVALUE_ITEM_W>();
-    let status = unsafe { PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &mut size, &mut count, Some(items)) };
+    let status = unsafe { PdhGetFormattedCounterArrayW(counter, fmt, &mut size, &mut count, Some(items)) };
     if status != 0 {
         return None;
     }
@@ -157,6 +182,43 @@ fn busiest_engine(instances: &[(String, f64)]) -> f32 {
         *engines.entry(engine).or_default() += v;
     }
     engines.values().fold(0.0f64, |m, v| m.max(*v)).clamp(0.0, 100.0) as f32
+}
+
+/// A PhysicalDisk instance name: the disk's number, then its drive letters ("1 C: E:"); `_Total` is not a disk.
+fn disk_instance(name: &str) -> Option<(u32, Vec<char>)> {
+    let mut parts = name.split_whitespace();
+    let number = parts.next()?.parse().ok()?;
+    let letters = parts.filter_map(|p| p.strip_suffix(':')).filter_map(|l| l.chars().next()).collect();
+    Some((number, letters))
+}
+
+/// The disks' counters put together by instance; a disk needs its active time to be listed.
+fn disks(
+    idle: Option<Vec<(String, f64)>>,
+    read: Option<Vec<(String, f64)>>,
+    write: Option<Vec<(String, f64)>>,
+    response: Option<Vec<(String, f64)>>,
+) -> Vec<DiskLoad> {
+    let lookup = |v: &Option<Vec<(String, f64)>>, name: &str| {
+        v.as_ref().and_then(|v| v.iter().find(|(n, _)| n == name).map(|(_, x)| *x)).unwrap_or(0.0)
+    };
+    let mut out: Vec<DiskLoad> = idle
+        .iter()
+        .flatten()
+        .filter_map(|(name, idle)| {
+            let (number, letters) = disk_instance(name)?;
+            Some(DiskLoad {
+                number,
+                letters,
+                active: (100.0 - idle).clamp(0.0, 100.0) as f32,
+                read_bps: to_u64(lookup(&read, name)),
+                write_bps: to_u64(lookup(&write, name)),
+                response_ms: (lookup(&response, name) * 1000.0).max(0.0) as f32,
+            })
+        })
+        .collect();
+    out.sort_by_key(|d| d.number);
+    out
 }
 
 /// The busiest engine of each process: `pid_<n>_` starts every engine instance's name.
@@ -192,6 +254,18 @@ mod tests {
     }
 
     #[test]
+    fn disk_instances_name_their_number_and_letters() {
+        assert_eq!(disk_instance("1 C: E:"), Some((1, vec!['C', 'E'])));
+        assert_eq!(disk_instance("0"), Some((0, vec![])));
+        assert_eq!(disk_instance("_Total"), None);
+        let i = |n: &str, v: f64| Some(vec![(n.to_string(), v)]);
+        let d = disks(i("1 C:", 75.0), i("1 C:", 2048.0), None, i("1 C:", 0.004));
+        assert_eq!(d.len(), 1);
+        assert_eq!((d[0].number, d[0].active, d[0].read_bps, d[0].write_bps), (1, 25.0, 2048, 0));
+        assert!((d[0].response_ms - 4.0).abs() < 0.01);
+    }
+
+    #[test]
     fn each_process_gets_its_busiest_engine() {
         let i = |n: &str, v: f64| (n.to_string(), v);
         let m = per_process(&[
@@ -209,10 +283,10 @@ mod tests {
     fn a_second_sample_gives_values() {
         let mut c = Counters::open().expect("PDH");
         let first = c.sample();
-        assert_eq!(first.disk_bps, None, "a rate needs two samples");
+        assert!(first.disks.iter().all(|d| d.read_bps == 0), "a rate needs two samples");
         std::thread::sleep(std::time::Duration::from_millis(1100));
         let s = c.sample();
-        assert!(s.disk_bps.is_some() && s.disk_active.is_some());
+        assert!(!s.disks.is_empty());
         assert!(s.net_rx_bps.is_some());
         assert!(s.cpu_mhz.is_some_and(|m| m > 100), "{:?}", s.cpu_mhz);
     }

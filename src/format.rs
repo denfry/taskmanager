@@ -10,6 +10,11 @@ fn comma(s: String) -> String {
     if i18n::decimal_comma() { s.replace('.', ",") } else { s }
 }
 
+/// A number written with the language's decimal separator.
+pub fn decimal(s: String) -> String {
+    comma(s)
+}
+
 pub fn bytes(n: u64) -> String {
     let v = n as f64;
     if v >= GB {
