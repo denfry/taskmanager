@@ -32,7 +32,7 @@ pub fn mem_heat(bytes: u64, total: u64) -> Heat {
     level(bytes as f64 / total as f64 * 100.0, 5.0, 15.0)
 }
 
-pub fn disk_heat(bytes_per_s: u64) -> Heat {
+pub fn io_heat(bytes_per_s: u64) -> Heat {
     level(bytes_per_s as f64, 1_048_576.0, 20.0 * 1_048_576.0)
 }
 
@@ -70,10 +70,10 @@ mod tests {
     }
 
     #[test]
-    fn disk() {
-        assert_eq!(disk_heat(1_048_575), Heat::Normal);
-        assert_eq!(disk_heat(1_048_576), Heat::Warm);
-        assert_eq!(disk_heat(20 * 1_048_576), Heat::Hot);
+    fn io() {
+        assert_eq!(io_heat(1_048_575), Heat::Normal);
+        assert_eq!(io_heat(1_048_576), Heat::Warm);
+        assert_eq!(io_heat(20 * 1_048_576), Heat::Hot);
     }
 
     #[test]

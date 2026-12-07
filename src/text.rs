@@ -73,7 +73,10 @@ pub const COL_NAME: &str = "Имя";
 pub const COL_PID: &str = "PID";
 pub const COL_CPU: &str = "ЦП";
 pub const COL_MEMORY: &str = "Память";
-pub const COL_DISK: &str = "Диск";
+pub const COL_IO: &str = "I/O";
+/// The I/O column's header tooltip: the counters Windows keeps per process are not disk-only.
+pub const COL_IO_TOOLTIP: &str =
+    "Чтение и запись в секунду через файлы, устройства и каналы: не только диск";
 pub const COL_NETWORK: &str = "Сеть";
 /// A value taskhawk does not collect (yet): shown honestly instead of an invented number.
 pub const NO_VALUE: &str = "—";

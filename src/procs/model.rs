@@ -25,7 +25,7 @@ pub enum SortKey {
     Pid,
     Cpu,
     Memory,
-    Disk,
+    Io,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,7 +59,7 @@ pub struct Row {
     pub exe: Option<Arc<PathBuf>>,
     pub cpu: f32,
     pub memory: u64,
-    pub disk_bps: u64,
+    pub io_bps: u64,
     pub depth: u16,
     /// The row can be expanded (it has children / members).
     pub expandable: bool,
@@ -104,7 +104,7 @@ fn cmp_rows(a: &Row, b: &Row, sort: Sort) -> Ordering {
         SortKey::Pid => a.pid.cmp(&b.pid),
         SortKey::Cpu => cmp_f32(a.cpu, b.cpu),
         SortKey::Memory => a.memory.cmp(&b.memory),
-        SortKey::Disk => a.disk_bps.cmp(&b.disk_bps),
+        SortKey::Io => a.io_bps.cmp(&b.io_bps),
     };
     let primary = if sort.desc {
         primary.reverse()
@@ -122,7 +122,7 @@ fn proc_row(p: &ProcInfo, depth: u16) -> Row {
         exe: p.exe.clone(),
         cpu: p.cpu,
         memory: p.memory,
-        disk_bps: p.disk_bps,
+        io_bps: p.io_bps,
         depth,
         expandable: false,
         expanded: false,
@@ -254,7 +254,7 @@ fn build_apps(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
                 exe: first.exe.clone(),
                 cpu: members.iter().map(|p| p.cpu).sum::<f32>().min(100.0),
                 memory: members.iter().map(|p| p.memory).sum(),
-                disk_bps: members.iter().map(|p| p.disk_bps).sum(),
+                io_bps: members.iter().map(|p| p.io_bps).sum(),
                 depth: 0,
                 expandable: true,
                 expanded: !view.filter.is_empty() || view.expanded_apps.contains(&key),
@@ -337,7 +337,7 @@ mod tests {
             start_time: start,
             cpu,
             memory: mem,
-            disk_bps: 0,
+            io_bps: 0,
         }
     }
 
@@ -345,6 +345,7 @@ mod tests {
         Snapshot {
             taken: Instant::now(),
             procs,
+            threads: 0,
             cpu_total: 0.0,
             mem_used: 0,
             mem_total: 0,

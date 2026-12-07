@@ -17,8 +17,10 @@ test copy) at another folder, so trying a theme never touches the real settings.
 
 ## How it stays responsive
 
-- **The collector** (`src/collector.rs`) is a thread of its own. Once a second it refreshes `sysinfo` and publishes an
-  immutable `Snapshot`. The channel holds a single snapshot; when the UI falls behind, new snapshots are dropped
+- **The collector** (`src/collector.rs`) is a thread of its own. Once a second it reads every process with one
+  `NtQuerySystemInformation(SystemProcessInformation)` call (`src/win/sysproc.rs`) and publishes an immutable
+  `Snapshot`. That call needs no handle to any process, so services and elevated programs still show their CPU and
+  memory; only the executable path needs `OpenProcess`, and it is read once per process. The channel holds a single snapshot; when the UI falls behind, new snapshots are dropped
   instead of queued, so the UI always catches up to fresh data.
 - **The UI only draws snapshots.** It never queries the system while rendering.
 - **Blocking calls** (ending processes, opening Explorer, the UAC prompt) each run on a short-lived thread
@@ -29,9 +31,11 @@ test copy) at another folder, so trying a theme never touches the real settings.
 
 ## Processes tab
 
-- Table with icon, name, PID, CPU, memory, disk and network columns; click a column header to sort.
+- Table with icon, name, PID, CPU, memory (private working set), I/O and network columns; click a column header to
+  sort. I/O counts reads and writes through files, devices and pipes, not only the disk (its header tooltip says so);
+  disk-only counters need administrator rights and are not read yet.
 - A number that is busy turns warm (orange) and then hot (red): CPU from 5 % / 25 %, memory from 5 % / 15 % of RAM,
-  disk from 1 MB/s / 20 MB/s. Only the number changes colour.
+  I/O from 1 MB/s / 20 MB/s. Only the number changes colour.
 - Search by name or PID prefix.
 - Views: a flat list, a process tree, and processes grouped by executable (the group row adds up its members).
 - End a process, a whole application group, or a process tree. Every one of these asks for confirmation first. The
@@ -49,7 +53,7 @@ The network column shows `—` for now. Per-process traffic needs an ETW session
 
 Every device at once, each with its last 60 seconds as a chart. Click a panel (or its sidebar card) to open it full
 width with details; click again or press Esc to close it. Disk, network and GPU say «Нет данных» until their totals
-are collected; so do CPU frequency, uptime, thread count, committed and cached memory.
+are collected; so do CPU frequency, uptime, committed and cached memory.
 
 ## Cost
 

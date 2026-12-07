@@ -4,11 +4,12 @@ use std::sync::Arc;
 
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::table::{Column, ColumnSort, TableDelegate, TableState};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::heat::{Heat, cpu_heat, disk_heat, mem_heat};
+use super::heat::{Heat, cpu_heat, io_heat, mem_heat};
 use super::model::{Row, RowKey, Sort, SortKey, ViewState, build_rows};
 use super::view::{EndTask, EndTree, OpenLocation};
 use crate::format;
@@ -50,10 +51,10 @@ const COLUMNS: [ColumnDef; 6] = [
         sort: Some(SortKey::Memory),
     },
     ColumnDef {
-        key: "disk",
-        title: text::COL_DISK,
+        key: "io",
+        title: text::COL_IO,
         width: 110.0,
-        sort: Some(SortKey::Disk),
+        sort: Some(SortKey::Io),
     },
     ColumnDef {
         key: "net",
@@ -121,7 +122,7 @@ impl ProcTable {
         match col_ix {
             2 => cpu_heat(r.cpu),
             3 => mem_heat(r.memory, mem_total),
-            4 => disk_heat(r.disk_bps),
+            4 => io_heat(r.io_bps),
             _ => Heat::Normal,
         }
     }
@@ -136,7 +137,7 @@ impl ProcTable {
             1 => r.pid.map(|p| p.to_string()).unwrap_or_default(),
             2 => format::percent(r.cpu),
             3 => format::bytes(r.memory),
-            4 => format::rate(r.disk_bps),
+            4 => format::rate(r.io_bps),
             // Per-process network traffic needs an ETW session; it is not collected yet.
             _ => text::NO_VALUE.into(),
         }
@@ -191,6 +192,23 @@ impl TableDelegate for ProcTable {
             }
         }
         col
+    }
+
+    /// As the default header, plus a tooltip on I/O: its counters are not disk-only, and the name alone can't say so.
+    fn render_th(
+        &mut self,
+        col_ix: usize,
+        _: &mut Window,
+        _: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        let def = &COLUMNS[col_ix];
+        div()
+            .id(def.key)
+            .size_full()
+            .child(def.title)
+            .when(def.sort == Some(SortKey::Io), |el| {
+                el.tooltip(|window, cx| Tooltip::new(text::COL_IO_TOOLTIP).build(window, cx))
+            })
     }
 
     fn perform_sort(

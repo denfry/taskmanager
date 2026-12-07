@@ -255,8 +255,7 @@ impl TaskHawk {
             Some(s) => {
                 left = left
                     .child(text::processes_count(s.procs.len()))
-                    // the thread count is not collected yet
-                    .child(text::threads_count(text::NO_VALUE));
+                    .child(text::threads_count(&s.threads.to_string()));
                 let age = s.taken.elapsed();
                 right = if is_stale(age) {
                     right

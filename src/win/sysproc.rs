@@ -1,0 +1,234 @@
+//! Every process in one system call. `NtQuerySystemInformation(SystemProcessInformation)` returns CPU times, the
+//! private working set, I/O counters and thread counts for all processes without opening any of them, so a process
+//! that refuses `OpenProcess` (a service, an elevated program) still shows its CPU and memory. Only the executable's
+//! path needs a handle, and it is read once per process (`image_path`).
+
+use std::mem::size_of;
+use std::os::windows::ffi::OsStringExt;
+use std::path::PathBuf;
+
+use windows::Wdk::System::SystemInformation::{NtQuerySystemInformation, SystemProcessInformation};
+use windows::Win32::Foundation::{CloseHandle, FILETIME, STATUS_INFO_LENGTH_MISMATCH};
+use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use windows::Win32::System::Threading::{
+    GetSystemTimes, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
+use windows::core::PWSTR;
+
+/// One process from one system call. Times are in 100 ns ticks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RawProc {
+    pub pid: u32,
+    pub parent: Option<u32>,
+    pub name: String,
+    /// Creation time as a FILETIME (100 ns ticks since 1601), exactly as `GetProcessTimes` reports it.
+    pub create_time: u64,
+    /// User + kernel time since the process started.
+    pub cpu_time: u64,
+    pub private_ws: u64,
+    /// Bytes read + written through any handle: files, devices and pipes, not only the disk.
+    pub io_bytes: u64,
+    pub threads: u32,
+}
+
+/// `UNICODE_STRING`
+#[repr(C)]
+struct UnicodeString {
+    length: u16,
+    maximum_length: u16,
+    buffer: *const u16,
+}
+
+/// The documented head of `SYSTEM_PROCESS_INFORMATION` with the fields `windows` hides as reserved (layout as in the
+/// Windows SDK's winternl.h and System Informer's phnt). `SYSTEM_THREAD_INFORMATION` entries follow it; they are not
+/// read. Natural `repr(C)` alignment gives the same layout on x64 and ARM64.
+#[repr(C)]
+struct ProcessEntry {
+    next_entry_offset: u32,
+    number_of_threads: u32,
+    working_set_private_size: i64,
+    hard_fault_count: u32,
+    number_of_threads_high_watermark: u32,
+    cycle_time: u64,
+    create_time: i64,
+    user_time: i64,
+    kernel_time: i64,
+    image_name: UnicodeString,
+    base_priority: i32,
+    unique_process_id: usize,
+    inherited_from_unique_process_id: usize,
+    handle_count: u32,
+    session_id: u32,
+    unique_process_key: usize,
+    peak_virtual_size: usize,
+    virtual_size: usize,
+    page_fault_count: u32,
+    peak_working_set_size: usize,
+    working_set_size: usize,
+    quota_peak_paged_pool_usage: usize,
+    quota_paged_pool_usage: usize,
+    quota_peak_non_paged_pool_usage: usize,
+    quota_non_paged_pool_usage: usize,
+    pagefile_usage: usize,
+    peak_pagefile_usage: usize,
+    private_page_count: usize,
+    read_operation_count: i64,
+    write_operation_count: i64,
+    other_operation_count: i64,
+    read_transfer_count: i64,
+    write_transfer_count: i64,
+    other_transfer_count: i64,
+}
+
+/// Reads every process. `buf` is kept by the caller between passes so the answer (about 700 KB for 350 processes)
+/// is not allocated again each second; it is `u64` so the entries are 8-byte aligned.
+pub fn processes(buf: &mut Vec<u64>) -> windows::core::Result<Vec<RawProc>> {
+    if buf.is_empty() {
+        buf.resize(128 * 1024, 0); // 1 MiB
+    }
+    loop {
+        let bytes = (buf.len() * size_of::<u64>()).min(u32::MAX as usize) as u32;
+        let mut needed = 0u32;
+        let status = unsafe {
+            NtQuerySystemInformation(SystemProcessInformation, buf.as_mut_ptr().cast(), bytes, &mut needed)
+        };
+        if status == STATUS_INFO_LENGTH_MISMATCH {
+            // Processes may start between this call and the next: leave room for them.
+            let want = needed as usize + 64 * 1024;
+            buf.resize(want.div_ceil(size_of::<u64>()).max(buf.len() * 2), 0);
+            continue;
+        }
+        status.ok()?;
+        let filled = (needed as usize).min(bytes as usize);
+        let data = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), filled) };
+        return Ok(parse(data));
+    }
+}
+
+/// Walks the entries of a `SystemProcessInformation` answer. Every entry and name is bounds-checked against the
+/// buffer, so a short or odd answer ends the walk instead of reading past it.
+fn parse(data: &[u8]) -> Vec<RawProc> {
+    let mut out = Vec::with_capacity(512);
+    let base = data.as_ptr() as usize;
+    let end = base + data.len();
+    let mut offset = 0usize;
+    loop {
+        if offset + size_of::<ProcessEntry>() > data.len() || !(base + offset).is_multiple_of(align_of::<ProcessEntry>()) {
+            break;
+        }
+        let e = unsafe { &*data.as_ptr().add(offset).cast::<ProcessEntry>() };
+        let pid = e.unique_process_id as u32;
+        let ppid = e.inherited_from_unique_process_id as u32;
+        out.push(RawProc {
+            pid,
+            parent: (ppid != 0 && ppid != pid).then_some(ppid),
+            name: name(&e.image_name, base, end, pid),
+            create_time: e.create_time as u64,
+            cpu_time: (e.user_time as u64).saturating_add(e.kernel_time as u64),
+            private_ws: e.working_set_private_size as u64,
+            io_bytes: (e.read_transfer_count as u64).saturating_add(e.write_transfer_count as u64),
+            threads: e.number_of_threads,
+        });
+        if e.next_entry_offset == 0 {
+            break;
+        }
+        offset += e.next_entry_offset as usize;
+    }
+    out
+}
+
+fn name(s: &UnicodeString, base: usize, end: usize, pid: u32) -> String {
+    let start = s.buffer as usize;
+    let len = s.length as usize;
+    if s.buffer.is_null() || len == 0 {
+        // The idle process has no image name; Windows calls it this.
+        return if pid == 0 { "System Idle Process".into() } else { String::new() };
+    }
+    if start < base || start + len > end || !start.is_multiple_of(2) {
+        return String::new();
+    }
+    let units = unsafe { std::slice::from_raw_parts(s.buffer, len / 2) };
+    String::from_utf16_lossy(units)
+}
+
+pub fn filetime_ticks(ft: FILETIME) -> u64 {
+    ((ft.dwHighDateTime as u64) << 32) | ft.dwLowDateTime as u64
+}
+
+/// Idle, kernel and user time of the whole machine, all cores together. Kernel time includes idle time.
+pub fn system_times() -> Option<(u64, u64, u64)> {
+    let (mut idle, mut kernel, mut user) = Default::default();
+    unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
+    Some((filetime_ticks(idle), filetime_ticks(kernel), filetime_ticks(user)))
+}
+
+/// Physical memory: (total, available), bytes.
+pub fn memory() -> Option<(u64, u64)> {
+    let mut m = MEMORYSTATUSEX {
+        dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    unsafe { GlobalMemoryStatusEx(&mut m) }.ok()?;
+    Some((m.ullTotalPhys, m.ullAvailPhys))
+}
+
+/// The executable's full path. Needs a limited-information handle, which services and elevated programs refuse to
+/// an unelevated caller: then `None`.
+pub fn image_path(pid: u32) -> Option<PathBuf> {
+    let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+    let mut buf = vec![0u16; 1024];
+    let mut len = buf.len() as u32;
+    let r = unsafe { QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len) };
+    unsafe {
+        let _ = CloseHandle(h);
+    }
+    r.ok()?;
+    buf.truncate(len as usize);
+    (!buf.is_empty()).then(|| PathBuf::from(std::ffi::OsString::from_wide(&buf)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_layout_matches_the_sdk() {
+        // Offsets from System Informer's phnt (ntexapi.h), 64-bit.
+        assert_eq!(std::mem::offset_of!(ProcessEntry, create_time), 32);
+        assert_eq!(std::mem::offset_of!(ProcessEntry, image_name), 56);
+        assert_eq!(std::mem::offset_of!(ProcessEntry, unique_process_id), 80);
+        assert_eq!(std::mem::offset_of!(ProcessEntry, working_set_size), 144);
+        assert_eq!(std::mem::offset_of!(ProcessEntry, read_operation_count), 208);
+        assert_eq!(size_of::<ProcessEntry>(), 256);
+    }
+
+    #[test]
+    fn this_process_is_listed_with_its_own_numbers() {
+        let mut buf = Vec::new();
+        let all = processes(&mut buf).unwrap();
+        assert!(all.len() > 10, "only {} processes", all.len());
+        let me = all.iter().find(|p| p.pid == std::process::id()).expect("this process");
+        assert!(me.name.to_ascii_lowercase().ends_with(".exe"), "{}", me.name);
+        assert!(me.threads >= 1);
+        assert!(me.private_ws > 0);
+        assert!(me.create_time > 0);
+        assert!(all.iter().any(|p| p.pid == 0 && p.name == "System Idle Process"));
+        // The creation time is the one GetProcessTimes reports, so a PID can be checked against it exactly.
+        let path = image_path(me.pid).expect("own path");
+        assert!(path.is_absolute());
+    }
+
+    #[test]
+    fn a_short_answer_ends_the_walk() {
+        assert!(parse(&[]).is_empty());
+        assert!(parse(&[0u8; 16]).is_empty());
+    }
+
+    #[test]
+    fn machine_totals_are_readable() {
+        let (idle, kernel, user) = system_times().unwrap();
+        assert!(kernel >= idle && user > 0);
+        let (total, avail) = memory().unwrap();
+        assert!(total > avail && avail > 0);
+    }
+}

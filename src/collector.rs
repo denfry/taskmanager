@@ -8,9 +8,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use futures::channel::mpsc;
-use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+use std::collections::HashMap;
+use std::path::PathBuf;
 
-use crate::snapshot::{ProcInfo, Snapshot};
+use crate::snapshot::{ProcInfo, ProcKey, Snapshot};
+use crate::win::sysproc;
 
 pub const INTERVAL: Duration = Duration::from_secs(1);
 
@@ -45,31 +47,40 @@ pub fn spawn() -> mpsc::Receiver<Arc<Snapshot>> {
 }
 
 struct Collector {
-    sys: System,
+    /// The previous pass's counters, for turning totals into rates. A process is matched by PID and creation time,
+    /// so a reused PID starts from zero instead of inheriting another process's numbers.
+    prev: HashMap<ProcKey, (u64, u64)>,
+    /// Executable paths, read once per process: opening a process is the slow part.
+    paths: HashMap<ProcKey, Option<Arc<PathBuf>>>,
+    prev_system: Option<(u64, u64, u64)>,
     last_refresh: Option<Instant>,
+    buf: Vec<u64>,
 }
 
 impl Collector {
     fn new() -> Self {
         Self {
-            sys: System::new(),
+            prev: HashMap::new(),
+            paths: HashMap::new(),
+            prev_system: None,
             last_refresh: None,
+            buf: Vec::new(),
         }
     }
 
     fn collect(&mut self) -> Snapshot {
         let started = Instant::now();
-        let kind = ProcessRefreshKind::nothing()
-            .with_cpu()
-            .with_memory()
-            .with_disk_usage()
-            .with_exe(UpdateKind::OnlyIfNotSet);
-        self.sys.refresh_cpu_usage();
-        self.sys.refresh_memory();
-        self.sys
-            .refresh_processes_specifics(ProcessesToUpdate::All, true, kind);
+        let raw = match sysproc::processes(&mut self.buf) {
+            Ok(r) => r,
+            Err(e) => {
+                log::warn!("reading the process list failed: {e}");
+                Vec::new()
+            }
+        };
+        let system = sysproc::system_times();
+        let (mem_total, mem_avail) = sysproc::memory().unwrap_or_default();
 
-        // Disk counters are deltas since the previous refresh; turn them into a rate.
+        // I/O counters are totals; turn the difference since the previous pass into a rate.
         let now = Instant::now();
         let secs = self
             .last_refresh
@@ -77,39 +88,73 @@ impl Collector {
             .filter(|s| *s > 0.05);
         self.last_refresh = Some(now);
 
-        let cores = self.sys.cpus().len().max(1) as f32;
-        let procs = self
-            .sys
-            .processes()
-            .values()
-            .map(|p| {
-                let d = p.disk_usage();
-                let disk_bps = match secs {
-                    Some(s) => ((d.read_bytes + d.written_bytes) as f64 / s) as u64,
+        // Kernel time includes idle time, so kernel + user is every core's wall time: a process's share of it is its
+        // share of the whole machine, which is what the CPU column shows.
+        let (busy, machine) = match (self.prev_system, system) {
+            (Some((pi, pk, pu)), Some((i, k, u))) => {
+                let machine = (k + u).saturating_sub(pk + pu);
+                (machine.saturating_sub(i.saturating_sub(pi)), machine)
+            }
+            _ => (0, 0),
+        };
+        self.prev_system = system;
+        let share = |ticks: u64| {
+            if machine == 0 {
+                0.0
+            } else {
+                (ticks as f64 / machine as f64 * 100.0).clamp(0.0, 100.0) as f32
+            }
+        };
+
+        let mut prev = HashMap::with_capacity(raw.len());
+        let mut threads = 0u32;
+        let mut procs = Vec::with_capacity(raw.len());
+        for r in raw {
+            let key = ProcKey {
+                pid: r.pid,
+                start_time: r.create_time,
+            };
+            threads = threads.saturating_add(r.threads);
+            let (cpu_ticks, io_bytes) = match self.prev.get(&key) {
+                Some(&(c, io)) => (r.cpu_time.saturating_sub(c), r.io_bytes.saturating_sub(io)),
+                None => (0, 0),
+            };
+            prev.insert(key, (r.cpu_time, r.io_bytes));
+            // Idle and System own no executable file.
+            let exe = if r.pid <= 4 {
+                None
+            } else {
+                self.paths
+                    .entry(key)
+                    .or_insert_with(|| sysproc::image_path(r.pid).map(Arc::new))
+                    .clone()
+            };
+            procs.push(ProcInfo {
+                pid: r.pid,
+                parent: r.parent,
+                name: r.name,
+                exe,
+                start_time: r.create_time,
+                // The idle process's "CPU" is the unused share of the machine; as in Task Manager's Processes tab it
+                // is not shown as load (a red 95 % on it would read as a busy process).
+                cpu: if r.pid == 0 { 0.0 } else { share(cpu_ticks) },
+                memory: r.private_ws,
+                io_bps: match secs {
+                    Some(s) => (io_bytes as f64 / s) as u64,
                     None => 0,
-                };
-                ProcInfo {
-                    pid: p.pid().as_u32(),
-                    parent: p.parent().map(|pp| pp.as_u32()),
-                    name: p.name().to_string_lossy().into_owned(),
-                    exe: p
-                        .exe()
-                        .filter(|e| !e.as_os_str().is_empty())
-                        .map(|e| Arc::new(e.to_path_buf())),
-                    start_time: p.start_time(),
-                    cpu: (p.cpu_usage() / cores).clamp(0.0, 100.0),
-                    memory: p.memory(),
-                    disk_bps,
-                }
-            })
-            .collect();
+                },
+            });
+        }
+        self.paths.retain(|k, _| prev.contains_key(k));
+        self.prev = prev;
 
         Snapshot {
             taken: now,
             procs,
-            cpu_total: self.sys.global_cpu_usage().clamp(0.0, 100.0),
-            mem_used: self.sys.used_memory(),
-            mem_total: self.sys.total_memory(),
+            threads,
+            cpu_total: share(busy),
+            mem_used: mem_total.saturating_sub(mem_avail),
+            mem_total,
             collect_ms: started.elapsed().as_millis().min(u32::MAX as u128) as u32,
         }
     }

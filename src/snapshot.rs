@@ -12,15 +12,15 @@ pub struct ProcInfo {
     pub parent: Option<u32>,
     pub name: String,
     pub exe: Option<Arc<PathBuf>>,
-    /// Process creation time, seconds since the Unix epoch. Together with the PID it identifies
+    /// Process creation time as a FILETIME (100 ns ticks since 1601). Together with the PID it identifies
     /// a process: PIDs are reused, so actions check this before touching a PID.
     pub start_time: u64,
     /// Share of the whole machine, 0..=100 (not per core).
     pub cpu: f32,
-    /// Working set, bytes.
+    /// Private working set, bytes: what Windows' Task Manager shows as a process's memory.
     pub memory: u64,
-    /// Disk read + write, bytes per second over the last interval.
-    pub disk_bps: u64,
+    /// Bytes read + written per second over the last interval, through files, devices and pipes: not only the disk.
+    pub io_bps: u64,
 }
 
 impl ProcInfo {
@@ -43,6 +43,8 @@ pub struct ProcKey {
 pub struct Snapshot {
     pub taken: Instant,
     pub procs: Vec<ProcInfo>,
+    /// Threads of every process together.
+    pub threads: u32,
     /// Whole-machine CPU load, 0..=100.
     pub cpu_total: f32,
     pub mem_used: u64,

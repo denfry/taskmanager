@@ -59,7 +59,7 @@ fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
             format::used_of_total(snap.mem_used, snap.mem_total),
             vec![
                 text::processes_count(snap.procs.len()),
-                text::threads_count(text::NO_VALUE),
+                text::threads_count(&snap.threads.to_string()),
                 text::detail(text::CPU_FREQUENCY, text::NO_VALUE),
                 text::detail(text::UPTIME, text::NO_VALUE),
             ],

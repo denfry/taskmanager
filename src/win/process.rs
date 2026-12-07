@@ -4,7 +4,7 @@
 use std::fmt;
 
 use windows::Win32::Foundation::{
-    CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, FILETIME, HANDLE,
+    CloseHandle, ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, HANDLE,
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, GetProcessTimes, IsProcessCritical, OpenProcess,
@@ -12,6 +12,7 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::BOOL;
 
+use super::sysproc::filetime_ticks;
 use crate::snapshot::ProcKey;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,14 +50,6 @@ impl Drop for Handle {
     }
 }
 
-/// Seconds since the Unix epoch, as sysinfo reports a process start time.
-fn filetime_to_unix(ft: FILETIME) -> u64 {
-    const TICKS_PER_SEC: u64 = 10_000_000;
-    const EPOCH_DIFF_SECS: u64 = 11_644_473_600; // 1601-01-01 .. 1970-01-01
-    let ticks = ((ft.dwHighDateTime as u64) << 32) | ft.dwLowDateTime as u64;
-    (ticks / TICKS_PER_SEC).saturating_sub(EPOCH_DIFF_SECS)
-}
-
 fn open(pid: u32) -> Result<Handle, KillError> {
     unsafe {
         OpenProcess(
@@ -86,8 +79,8 @@ pub fn terminate(target: ProcKey) -> Result<(), KillError> {
     unsafe {
         let (mut created, mut exited, mut kernel, mut user) = Default::default();
         if GetProcessTimes(h.0, &mut created, &mut exited, &mut kernel, &mut user).is_ok() {
-            // sysinfo rounds to seconds; allow a second either way.
-            if filetime_to_unix(created).abs_diff(target.start_time) > 1 {
+            // The snapshot carries the same FILETIME, so the match is exact.
+            if filetime_ticks(created) != target.start_time {
                 return Err(KillError::Reused);
             }
         }
@@ -138,17 +131,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn filetime_converts_to_unix_seconds() {
-        // 2024-01-01T00:00:00Z = 1704067200 s; in FILETIME ticks: (1704067200 + 11644473600) * 1e7
-        let ticks: u64 = (1_704_067_200 + 11_644_473_600) * 10_000_000;
-        let ft = FILETIME {
-            dwLowDateTime: ticks as u32,
-            dwHighDateTime: (ticks >> 32) as u32,
-        };
-        assert_eq!(filetime_to_unix(ft), 1_704_067_200);
-    }
-
-    #[test]
     fn system_pids_and_self_are_protected() {
         for pid in [0, 4, std::process::id()] {
             assert_eq!(
@@ -183,10 +165,13 @@ mod tests {
             .args(["/c", "ping -n 30 127.0.0.1 >nul"])
             .spawn()
             .unwrap();
-        let mut sys = sysinfo::System::new();
-        let pid = sysinfo::Pid::from_u32(child.id());
-        sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
-        let start_time = sys.process(pid).unwrap().start_time();
+        // the creation time as the collector reads it, so this also checks that it matches GetProcessTimes
+        let start_time = crate::win::sysproc::processes(&mut Vec::new())
+            .unwrap()
+            .into_iter()
+            .find(|p| p.pid == child.id())
+            .unwrap()
+            .create_time;
         assert_eq!(
             terminate(ProcKey {
                 pid: child.id(),
