@@ -59,6 +59,13 @@ pub fn properties(path: &Path) {
     }
 }
 
+/// The Services console (services.msc), as Task Manager's "Open Services".
+pub fn open_services_console() {
+    unsafe {
+        ShellExecuteW(None, w!("open"), w!("services.msc"), None, None, SW_SHOWNORMAL);
+    }
+}
+
 /// Whether taskmanager runs with an elevated (administrator) token.
 pub fn is_elevated() -> bool {
     unsafe {

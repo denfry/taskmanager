@@ -110,9 +110,17 @@ Measured on the release build, Processes tab open, 12 logical cores, sampled onc
 warm-up: CPU 0.15 % on average (0.26 % at most), private memory 58 MB. Budget: at most 1 % CPU and 120 MB. Before the
 redesign the same run took 0.22 % (0.63 % at most) and 63 MB.
 
+## Services tab
+
+Every service with its name, process, description (its display name), state and group (the svchost group from its
+command line), as Task Manager lists them; searched by name, description or PID and sortable by any column. Start,
+Stop and Restart, Open Services (services.msc) and Search online. The list is read unelevated every 3 s, and only
+while the tab is shown; changing a service usually needs administrator rights, and the error says so.
+
 ## Not built yet
 
-Startup apps and Services tabs.
+The Startup apps tab: it will read and switch startup entries through the small shared crate rustyfiles is
+splitting out of its shell runner (gelenmedya/rustyfiles#1156), so both read the same places.
 
 ## Build
 

@@ -15,6 +15,7 @@ mod i18n_en;
 mod icons;
 mod look;
 mod perf;
+mod services;
 mod procs;
 mod sidebar;
 mod snapshot;

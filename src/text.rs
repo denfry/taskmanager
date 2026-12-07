@@ -309,6 +309,52 @@ pub fn efficiency_failed(name: &str, why: &str) -> String {
     fill(t!("Could not change efficiency mode of “{name}”: {why}."), &[("name", name), ("why", why)])
 }
 
+pub fn col_description() -> &'static str {
+    t!("Description")
+}
+pub fn col_status() -> &'static str {
+    t!("Status")
+}
+pub fn col_group() -> &'static str {
+    t!("Group")
+}
+pub fn search_services() -> &'static str {
+    t!("Search by name, description or PID")
+}
+pub fn service_running() -> &'static str {
+    t!("Running")
+}
+pub fn service_starting() -> &'static str {
+    t!("Starting")
+}
+pub fn service_stopping() -> &'static str {
+    t!("Stopping")
+}
+pub fn service_paused() -> &'static str {
+    t!("Paused")
+}
+pub fn service_stopped() -> &'static str {
+    t!("Stopped")
+}
+pub fn service_start() -> &'static str {
+    t!("Start")
+}
+pub fn service_stop() -> &'static str {
+    t!("Stop")
+}
+pub fn service_restart() -> &'static str {
+    t!("Restart")
+}
+pub fn open_services() -> &'static str {
+    t!("Open Services")
+}
+pub fn service_failed(name: &str, why: &str) -> String {
+    fill(t!("Could not change “{name}”: {why}."), &[("name", name), ("why", why)])
+}
+pub fn service_did_not_stop() -> &'static str {
+    t!("the service did not stop within 30 seconds")
+}
+
 // Ending processes
 pub fn end() -> &'static str {
     t!("End")

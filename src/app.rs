@@ -120,6 +120,7 @@ pub fn device_color(device: Device, m: &crate::look::palette::MetricColors) -> H
 pub struct TaskManager {
     page: Page,
     processes: Entity<ProcessesView>,
+    services: Entity<crate::services::ServicesView>,
     last: Option<Arc<Snapshot>>,
     elevated: bool,
     look: Look,
@@ -160,6 +161,8 @@ impl TaskManager {
         let elevated = crate::win::shell::is_elevated();
         let processes = cx.new(|cx| ProcessesView::new(elevated, window, cx));
         processes.update(cx, |p, cx| p.set_look(&look, cx));
+        let services = cx.new(|cx| crate::services::ServicesView::new(elevated, window, cx));
+        services.update(cx, |s, cx| s.set_look(&look, cx));
 
         // the firmware table and the graphics adapters take a moment to read: never on the UI thread
         let hardware = crate::blocking::run("taskmanager-hardware", crate::win::hwinfo::read);
@@ -213,6 +216,7 @@ impl TaskManager {
         Self {
             page: Page::Processes,
             processes,
+            services,
             last: None,
             elevated,
             look,
@@ -230,12 +234,14 @@ impl TaskManager {
             self.look = next;
             look::apply(&next, window, cx);
             self.processes.update(cx, |p, cx| p.set_look(&next, cx));
+            self.services.update(cx, |s, cx| s.set_look(&next, cx));
             cx.notify();
         }
     }
 
     pub fn open(&mut self, page: Page, cx: &mut Context<Self>) {
         self.page = page;
+        self.services.update(cx, |s, cx| s.set_shown(page == Page::Services, cx));
         cx.notify();
     }
 
@@ -339,6 +345,7 @@ impl Render for TaskManager {
         let p = look.palette;
         let page = match self.page {
             Page::Processes => self.processes.clone().into_any_element(),
+            Page::Services => self.services.clone().into_any_element(),
             // built only while open: a hidden page does no work
             Page::Performance => perf::render(
                 PerfState {

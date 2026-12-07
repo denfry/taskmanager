@@ -282,6 +282,96 @@
   "en": "Could not change efficiency mode of “{name}”: {why}."
  },
  {
+  "id": "66de7a09",
+  "key": "Description",
+  "tr": "Description",
+  "en": "Description"
+ },
+ {
+  "id": "005ef20f",
+  "key": "Status",
+  "tr": "Status",
+  "en": "Status"
+ },
+ {
+  "id": "0574902c",
+  "key": "Group",
+  "tr": "Group",
+  "en": "Group"
+ },
+ {
+  "id": "867372ff",
+  "key": "Search by name, description or PID",
+  "tr": "Search by name, description or PID",
+  "en": "Search by name, description or PID"
+ },
+ {
+  "id": "452925ec",
+  "key": "Running",
+  "tr": "Running",
+  "en": "Running"
+ },
+ {
+  "id": "49815179",
+  "key": "Starting",
+  "tr": "Starting",
+  "en": "Starting"
+ },
+ {
+  "id": "3c1ab6c9",
+  "key": "Stopping",
+  "tr": "Stopping",
+  "en": "Stopping"
+ },
+ {
+  "id": "de281feb",
+  "key": "Paused",
+  "tr": "Paused",
+  "en": "Paused"
+ },
+ {
+  "id": "863f19ee",
+  "key": "Stopped",
+  "tr": "Stopped",
+  "en": "Stopped"
+ },
+ {
+  "id": "0ae8097f",
+  "key": "Start",
+  "tr": "Start",
+  "en": "Start"
+ },
+ {
+  "id": "4b7f7705",
+  "key": "Stop",
+  "tr": "Stop",
+  "en": "Stop"
+ },
+ {
+  "id": "2f44ed8c",
+  "key": "Restart",
+  "tr": "Restart",
+  "en": "Restart"
+ },
+ {
+  "id": "9aaa1da7",
+  "key": "Open Services",
+  "tr": "Open Services",
+  "en": "Open Services"
+ },
+ {
+  "id": "82ec65c7",
+  "key": "Could not change “{name}”: {why}.",
+  "tr": "Could not change “{name}”: {why}.",
+  "en": "Could not change “{name}”: {why}."
+ },
+ {
+  "id": "cc99e742",
+  "key": "the service did not stop within 30 seconds",
+  "tr": "the service did not stop within 30 seconds",
+  "en": "the service did not stop within 30 seconds"
+ },
+ {
   "id": "cf93764a",
   "key": "End",
   "tr": "End",

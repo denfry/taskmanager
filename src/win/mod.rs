@@ -7,6 +7,7 @@ pub mod icons;
 pub mod pdh;
 pub mod process;
 pub mod registry;
+pub mod services;
 pub mod shell;
 pub mod single;
 pub mod sysproc;
