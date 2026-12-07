@@ -1,4 +1,4 @@
-//! rustyfiles' palette, so taskhawk looks like a part of it. The values are copied from rustyfiles
+//! rustyfiles' palette, so taskmanager looks like a part of it. The values are copied from rustyfiles
 //! `crates/rf-app/src/theme.rs` (`Palette::light`, `dark`, `black`) at commit e011a6b3: an add-on is a separate program
 //! and can't link rustyfiles' crates. Keep them in step when rustyfiles changes its palette.
 
@@ -17,7 +17,7 @@ pub fn hexa(c: u32, a: f32) -> Hsla {
 }
 
 /// The keys are the ones a rustyfiles `theme.toml` can set (docs/themes.md there), so a user's theme folder colours
-/// taskhawk too.
+/// taskmanager too.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Palette {
     pub dark: bool,

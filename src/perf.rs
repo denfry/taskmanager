@@ -6,7 +6,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::app::{Device, TaskHawk};
+use crate::app::{Device, TaskManager};
 use crate::chart::sparkline::sparkline;
 use crate::format;
 use crate::history::{History, POINTS};
@@ -99,7 +99,7 @@ fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
     ]
 }
 
-/// A second of history under the chart; `None` for the seconds before taskhawk started.
+/// A second of history under the chart; `None` for the seconds before taskmanager started.
 type Point = (usize, Option<f32>);
 
 /// The minute as the chart's data: always `POINTS` long, padded on the left, so the newest second sits at the right
@@ -143,7 +143,7 @@ fn chart(device: Device, values: Vec<f32>, color: Hsla) -> AnyElement {
         .into_any_element()
 }
 
-fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskHawk>) -> AnyElement {
+fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
     let pal = &look.palette;
     let device = p.device;
     // a missing value is muted, as on the sidebar cards
@@ -212,7 +212,7 @@ pub fn render(
     s: PerfState,
     look: &Look,
     focus: &FocusHandle,
-    cx: &mut Context<TaskHawk>,
+    cx: &mut Context<TaskManager>,
 ) -> AnyElement {
     let expanded = s.expanded;
     let items = panels(&s, look)

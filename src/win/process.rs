@@ -23,7 +23,7 @@ pub enum KillError {
     Reused,
     /// Windows refused: the process belongs to another user or to the system.
     AccessDenied,
-    /// Ending it would crash Windows (csrss, wininit and the like), or it is taskhawk itself.
+    /// Ending it would crash Windows (csrss, wininit and the like), or it is taskmanager itself.
     Protected,
     Other(String),
 }
@@ -71,7 +71,7 @@ fn open(pid: u32) -> Result<Handle, KillError> {
 }
 
 pub fn terminate(target: ProcKey) -> Result<(), KillError> {
-    // PID 0 (Idle) and 4 (System) cannot be ended; taskhawk does not end itself from the list.
+    // PID 0 (Idle) and 4 (System) cannot be ended; taskmanager does not end itself from the list.
     if target.pid == 0 || target.pid == 4 || target.pid == unsafe { GetCurrentProcessId() } {
         return Err(KillError::Protected);
     }

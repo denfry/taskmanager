@@ -20,7 +20,7 @@ pub fn reveal(path: &Path) -> std::io::Result<()> {
         .map(|_| ())
 }
 
-/// Whether taskhawk runs with an elevated (administrator) token.
+/// Whether taskmanager runs with an elevated (administrator) token.
 pub fn is_elevated() -> bool {
     unsafe {
         let mut token = HANDLE::default();
@@ -42,7 +42,7 @@ pub fn is_elevated() -> bool {
     }
 }
 
-/// Starts a new taskhawk with the UAC prompt. Returns false when the user declined the prompt
+/// Starts a new taskmanager with the UAC prompt. Returns false when the user declined the prompt
 /// or the start failed; the caller keeps running in that case.
 pub fn relaunch_elevated() -> bool {
     let Ok(exe) = std::env::current_exe() else {

@@ -1,4 +1,4 @@
-# taskhawk
+# taskmanager
 
 A task manager for Windows, written in Rust with GPUI (gpui-kit 0.9). The one hard rule: the window never hangs.
 
@@ -7,12 +7,12 @@ It is built as a rustyfiles add-on and looks like rustyfiles: its own title bar,
 
 ## Look
 
-The colours come from rustyfiles, not from a theme of taskhawk's own. taskhawk reads rustyfiles' `settings.toml`
+The colours come from rustyfiles, not from a theme of taskmanager's own. taskmanager reads rustyfiles' `settings.toml`
 (`theme`, `accent_color`, `backdrop`, `theme_folder`) and the chosen theme folder's `theme.toml`, read-only, and
 follows changes within about 2 s. The Windows accent colour is used unless rustyfiles sets its own. A broken file keeps
 the previous look. On Windows 10 there is no Mica, so the window is opaque.
 
-The settings are found in `%APPDATA%\rustyfiles`. Set `RUSTYFILES_CONFIG_DIR` to point taskhawk (and a rustyfiles
+The settings are found in `%APPDATA%\rustyfiles`. Set `RUSTYFILES_CONFIG_DIR` to point taskmanager (and a rustyfiles
 test copy) at another folder, so trying a theme never touches the real settings.
 
 ## How it stays responsive
@@ -41,11 +41,11 @@ test copy) at another folder, so trying a theme never touches the real settings.
 - End a process, a whole application group, or a process tree. Every one of these asks for confirmation first. The
   `Delete` key ends the selected process.
 - Before terminating, the PID is checked against the process creation time, so a PID that was reused after the
-  snapshot is never terminated by mistake. Critical system processes and taskhawk itself are refused.
+  snapshot is never terminated by mistake. Critical system processes and taskmanager itself are refused.
 - "Open file location" opens Explorer with the executable selected.
 - When access is denied, the message says administrator rights are needed. The sidebar's bottom item restarts
-  taskhawk elevated.
-- The status line shows the process count, how long a collection pass takes, and what taskhawk itself costs.
+  taskmanager elevated.
+- The status line shows the process count, how long a collection pass takes, and what taskmanager itself costs.
 
 The network column shows `—` for now. Per-process traffic needs an ETW session, which isn't collected yet.
 

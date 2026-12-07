@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(not(windows))]
-compile_error!("taskhawk is a Windows task manager");
+compile_error!("taskmanager is a Windows task manager");
 
 mod app;
 mod blocking;
@@ -46,7 +46,7 @@ fn main() {
                 ..base
             };
             gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| app::TaskHawk::new(window, cx))
+                cx.new(|cx| app::TaskManager::new(window, cx))
             })
             .expect("open the main window");
             cx.activate(true);

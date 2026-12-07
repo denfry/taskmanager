@@ -67,7 +67,7 @@ pub enum Device {
     Gpu,
 }
 
-pub struct TaskHawk {
+pub struct TaskManager {
     page: Page,
     processes: Entity<ProcessesView>,
     last: Option<Arc<Snapshot>>,
@@ -81,7 +81,7 @@ pub struct TaskHawk {
     perf_focus: FocusHandle,
 }
 
-impl TaskHawk {
+impl TaskManager {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // the look first: the components created below read gpui-kit's theme
         let sources = Sources::default();
@@ -232,7 +232,7 @@ impl TaskHawk {
     }
 
     pub fn relaunch_elevated(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let job = crate::blocking::run("taskhawk-elevate", crate::win::shell::relaunch_elevated);
+        let job = crate::blocking::run("taskmanager-elevate", crate::win::shell::relaunch_elevated);
         cx.spawn_in(window, async move |_, cx| {
             let started = job.await.unwrap_or(false);
             let _ = cx.update(|window, cx| {
@@ -288,7 +288,7 @@ impl TaskHawk {
     }
 }
 
-impl Render for TaskHawk {
+impl Render for TaskManager {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = self.look;
         let p = look.palette;

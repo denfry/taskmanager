@@ -1,8 +1,8 @@
-//! Every string the interface shows, in one place, so taskhawk can be translated without hunting through the code.
+//! Every string the interface shows, in one place, so taskmanager can be translated without hunting through the code.
 //! (rustyfiles writes `t!("<Turkish>")` with English in `i18n_en.rs`; whether its add-ons must do the same is an open
 //! question for its maintainer, so the strings wait here until that is settled.)
 
-pub const APP_NAME: &str = "taskhawk";
+pub const APP_NAME: &str = "Task Manager";
 
 // Pages
 pub const TAB_PROCESSES: &str = "Процессы";
@@ -55,9 +55,9 @@ pub fn threads_count(value: &str) -> String {
     format!("Потоков: {value}")
 }
 
-/// taskhawk's own cost, shown so its frugality can be checked at a glance.
+/// taskmanager's own cost, shown so its frugality can be checked at a glance.
 pub fn own_usage(cpu: &str, memory: &str) -> String {
-    format!("taskhawk: {cpu} ЦП, {memory}")
+    format!("taskmanager: {cpu} ЦП, {memory}")
 }
 
 pub fn stale_data(secs: u64) -> String {
@@ -78,7 +78,7 @@ pub const COL_IO: &str = "I/O";
 pub const COL_IO_TOOLTIP: &str =
     "Чтение и запись в секунду через файлы, устройства и каналы: не только диск";
 pub const COL_NETWORK: &str = "Сеть";
-/// A value taskhawk does not collect (yet): shown honestly instead of an invented number.
+/// A value taskmanager does not collect (yet): shown honestly instead of an invented number.
 pub const NO_VALUE: &str = "—";
 
 // Processes toolbar and menus
@@ -99,7 +99,7 @@ pub const CANCEL: &str = "Отмена";
 pub const UNSAVED_DATA_LOST: &str = "Несохранённые данные в этих программах будут потеряны.";
 pub const ALREADY_ENDED_ALL: &str = "Процессы уже завершились";
 pub const RESTART_AS_ADMIN_HINT: &str =
-    " Перезапустите taskhawk от имени администратора (кнопка внизу боковой панели).";
+    " Перезапустите taskmanager от имени администратора (кнопка внизу боковой панели).";
 
 pub fn already_ended(name: &str) -> String {
     format!("«{name}» уже завершился")

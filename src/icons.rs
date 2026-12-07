@@ -30,7 +30,7 @@ impl IconCache {
         let (req_tx, req_rx) = mpsc::channel::<Arc<PathBuf>>();
         let (res_tx, res_rx) = fmpsc::unbounded::<IconResult>();
         let spawned = thread::Builder::new()
-            .name("taskhawk-icons".into())
+            .name("taskmanager-icons".into())
             .spawn(move || {
                 // The shell icon lookup wants COM on its thread.
                 let _com = unsafe {

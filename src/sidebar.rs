@@ -5,7 +5,7 @@ use gpui_kit::component::{Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::app::{Device, Page, TaskHawk};
+use crate::app::{Device, Page, TaskManager};
 use crate::chart::sparkline::sparkline;
 use crate::look::Look;
 use crate::text;
@@ -18,7 +18,7 @@ pub struct SidebarState {
     pub cards: Vec<Card>,
 }
 
-/// One device's card. `chart` is `None` while taskhawk doesn't collect that device's load: the card then shows
+/// One device's card. `chart` is `None` while taskmanager doesn't collect that device's load: the card then shows
 /// `—` and no line, never an invented number.
 pub struct Card {
     pub device: Device,
@@ -28,7 +28,7 @@ pub struct Card {
     pub chart: Option<(Vec<f32>, f32)>,
 }
 
-fn card(c: Card, look: &Look, cx: &mut Context<TaskHawk>) -> AnyElement {
+fn card(c: Card, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
     let p = &look.palette;
     let device = c.device;
     v_flex()
@@ -81,7 +81,7 @@ fn pill(look: &Look) -> Div {
         .bg(look.palette.accent)
 }
 
-fn nav_item(page: Page, active: bool, look: &Look, cx: &mut Context<TaskHawk>) -> AnyElement {
+fn nav_item(page: Page, active: bool, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
     let p = &look.palette;
     div()
         .id(page.id())
@@ -99,7 +99,7 @@ fn nav_item(page: Page, active: bool, look: &Look, cx: &mut Context<TaskHawk>) -
         .into_any_element()
 }
 
-pub fn render(state: SidebarState, look: &Look, cx: &mut Context<TaskHawk>) -> AnyElement {
+pub fn render(state: SidebarState, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
     let p = &look.palette;
     let cards = state
         .cards

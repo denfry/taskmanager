@@ -1,10 +1,10 @@
 [package]
-name = "taskhawk"
+name = "taskmanager"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
 publish = false
-description = "A Windows task manager whose window never hangs"
+description = "A task manager for Windows whose window never hangs: a rustyfiles add-on"
 
 [dependencies]
 # Pinned to the version rustyfiles uses: its GPUI Windows fork (patch below) is built for it.
@@ -45,6 +45,6 @@ codegen-units = 4
 strip = true
 
 [patch.crates-io]
-# rustyfiles' fork of GPUI's Windows layer (window material, renderer); same rev as rustyfiles so taskhawk looks and
+# rustyfiles' fork of GPUI's Windows layer (window material, renderer); same rev as rustyfiles so taskmanager looks and
 # behaves like it.
 gpui-pre-windows = { git = "https://github.com/gelenmedya/gpui-pre-windows", rev = "1f11b7abb83158a67cc9b9a99053fd8896c979ea" }

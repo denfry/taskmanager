@@ -22,7 +22,7 @@ pub const INTERVAL: Duration = Duration::from_secs(1);
 pub fn spawn() -> mpsc::Receiver<Arc<Snapshot>> {
     let (mut tx, rx) = mpsc::channel::<Arc<Snapshot>>(1);
     thread::Builder::new()
-        .name("taskhawk-collector".into())
+        .name("taskmanager-collector".into())
         .spawn(move || {
             let mut state = Collector::new();
             loop {

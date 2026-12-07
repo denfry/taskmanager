@@ -22,7 +22,7 @@ use crate::snapshot::{ProcKey, Snapshot};
 use crate::text;
 use crate::win::process::{KillReport, terminate_all};
 
-crate::actions!(taskhawk, [EndTask, EndTree, OpenLocation]);
+crate::actions!(taskmanager, [EndTask, EndTree, OpenLocation]);
 
 const CONTEXT: &str = "Processes";
 
@@ -192,7 +192,7 @@ impl ProcessesView {
     }
 
     fn end(&mut self, targets: Vec<ProcKey>, window: &mut Window, cx: &mut Context<Self>) {
-        let job = crate::blocking::run("taskhawk-end", move || terminate_all(&targets));
+        let job = crate::blocking::run("taskmanager-end", move || terminate_all(&targets));
         cx.spawn_in(window, async move |this, cx| {
             let Some(report) = job.await else { return };
             let _ = this.update_in(cx, |this, window, cx| this.report(report, window, cx));
@@ -239,7 +239,7 @@ impl ProcessesView {
             window.push_notification(Notification::warning(text::path_hidden(&row.name)), cx);
             return;
         };
-        let job = crate::blocking::run("taskhawk-reveal", move || crate::win::shell::reveal(&exe));
+        let job = crate::blocking::run("taskmanager-reveal", move || crate::win::shell::reveal(&exe));
         cx.spawn_in(window, async move |_, cx| {
             if let Some(Err(e)) = job.await {
                 let _ = cx.update(|window, cx| {

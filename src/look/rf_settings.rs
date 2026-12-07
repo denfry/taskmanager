@@ -1,4 +1,4 @@
-//! The four rustyfiles settings taskhawk follows: light/dark/black, accent, window material and theme folder. Read
+//! The four rustyfiles settings taskmanager follows: light/dark/black, accent, window material and theme folder. Read
 //! from rustyfiles' own `settings.toml` and never written: rustyfiles owns that file.
 
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ pub enum ThemePref {
     Black,
 }
 
-/// rustyfiles' `BackdropPref`, stored lowercase. `Glass` is rustyfiles' HyperGlass, which taskhawk doesn't reproduce.
+/// rustyfiles' `BackdropPref`, stored lowercase. `Glass` is rustyfiles' HyperGlass, which taskmanager doesn't reproduce.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Backdrop {
     #[default]
@@ -35,7 +35,7 @@ pub struct RfLook {
     pub theme_folder: Option<String>,
 }
 
-/// Reads the keys one by one instead of deserializing the whole file: a newer rustyfiles may write a value taskhawk
+/// Reads the keys one by one instead of deserializing the whole file: a newer rustyfiles may write a value taskmanager
 /// doesn't know, and that must fall back to the default for that key, not throw away the whole look.
 pub fn parse_settings(text: &str) -> Result<RfLook, String> {
     let table: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
