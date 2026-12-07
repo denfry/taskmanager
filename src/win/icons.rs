@@ -32,7 +32,10 @@ pub struct Bgra {
 /// any file.
 pub fn icon_for(path: &Path, px: u32) -> Option<Bgra> {
     if is_local_fixed(path) {
-        exe_icon(path, px).or_else(|| shell_icon(path, false))
+        // a program whose file is gone (deleted while it runs) or unreadable still gets the generic icon
+        exe_icon(path, px)
+            .or_else(|| shell_icon(path, false))
+            .or_else(|| shell_icon(Path::new("app.exe"), true))
     } else {
         shell_icon(Path::new("app.exe"), true)
     }
@@ -212,6 +215,8 @@ mod tests {
             "precondition: no icon resource"
         );
         assert!(icon_for(&host, 32).is_some());
+        // a program file that no longer exists (the CI runner's image has no ApplicationFrameHost.exe)
+        assert!(icon_for(Path::new(r"C:\Windows\System32\rf-no-such-program.exe"), 32).is_some());
         assert!(icon_for(Path::new("app.exe"), 32).is_some());
     }
 
