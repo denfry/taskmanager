@@ -13,7 +13,6 @@ use gpui_kit::*;
 use crate::collector;
 use crate::format;
 use crate::history::Histories;
-use crate::look::palette::hex;
 use crate::look::rf_settings::ThemePref;
 use crate::look::{self, Look, Sources};
 use crate::perf::{self, PerfState};
@@ -339,14 +338,8 @@ impl Render for TaskManager {
                     .child(
                         h_flex()
                             .gap_2()
-                            .child(
-                                // the logo mark: a small blue-to-violet square, the CPU and Memory colours
-                                div().size(px(14.)).rounded(px(4.)).bg(linear_gradient(
-                                    135.,
-                                    linear_color_stop(hex(0x4f8cff), 0.),
-                                    linear_color_stop(hex(0xa46bff), 1.),
-                                )),
-                            )
+                            // the program's icon, the one the taskbar shows
+                            .child(img(logo()).size(px(16.)).flex_none())
                             .child(div().text_sm().child(text::app_name())),
                     ),
             )
@@ -370,6 +363,18 @@ fn is_stale(age: Duration) -> bool {
 }
 
 /// Memory in use as a share of physical memory, 0..=100.
+/// The icon (assets/taskmanager.ico) at 64 px, as raw BGRA pixels: the build decodes no PNG, and GPUI's RenderImage
+/// takes BGRA in an RGBA container, as the exe icons do (`icons.rs`).
+fn logo() -> Arc<RenderImage> {
+    static LOGO: std::sync::LazyLock<Arc<RenderImage>> = std::sync::LazyLock::new(|| {
+        const SIZE: u32 = 64;
+        let pixels = include_bytes!("../assets/taskmanager-64.bgra").to_vec();
+        let buf = image::RgbaImage::from_raw(SIZE, SIZE, pixels).expect("64 x 64 x 4 bytes");
+        Arc::new(RenderImage::new(vec![image::Frame::new(buf)]))
+    });
+    LOGO.clone()
+}
+
 #[cfg(test)]
 mod tests {
     // not `super::*`: gpui's glob brings its own `test` macro, which shadows the built-in one

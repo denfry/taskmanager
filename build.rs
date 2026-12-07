@@ -1,7 +1,43 @@
+//! The icon and version resource (`taskmanager.rc`), and the locale files.
+//!
 //! `locales/<code>.json` (interface translations, `{"<id>": "text"}`) embedded as `LOCALES: &[(code, json)]`, sorted by
 //! code, as rustyfiles' rf-app does. Files starting with "_" are not locales.
 
 fn main() {
+    resources();
+    locales();
+}
+
+/// The icon and the name Windows shows for the program, as rustyfiles' rf-app embeds its own. The .rc says 0.1.0 as
+/// a placeholder: the crate's version is written into a copy in OUT_DIR.
+fn resources() {
+    println!("cargo:rerun-if-changed=taskmanager.rc");
+    println!("cargo:rerun-if-changed=assets/taskmanager.ico");
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let ver = std::env::var("CARGO_PKG_VERSION").unwrap();
+    let nums: Vec<u32> = ver.split(['.', '-', '+']).take(3).map(|p| p.parse().unwrap_or(0)).collect();
+    let commas = format!(
+        "{},{},{},0",
+        nums.first().unwrap_or(&0),
+        nums.get(1).unwrap_or(&0),
+        nums.get(2).unwrap_or(&0)
+    );
+    let assets = out.join("assets");
+    let _ = std::fs::create_dir_all(&assets);
+    std::fs::copy(dir.join("assets/taskmanager.ico"), assets.join("taskmanager.ico")).expect("copy the icon");
+    let text = std::fs::read_to_string(dir.join("taskmanager.rc"))
+        .expect("read taskmanager.rc")
+        .replace("0,1,0,0", &commas)
+        .replace("\"0.1.0\"", &format!("\"{ver}\""));
+    let copy = out.join("taskmanager.rc");
+    std::fs::write(&copy, text).expect("write taskmanager.rc");
+    embed_resource::compile(&copy, embed_resource::NONE)
+        .manifest_optional()
+        .expect("embed the resources");
+}
+
+fn locales() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locales");
     println!("cargo:rerun-if-changed={}", dir.display());
     let mut found: Vec<(String, std::path::PathBuf)> = std::fs::read_dir(&dir)
