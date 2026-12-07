@@ -15,6 +15,18 @@ pub enum ThemePref {
     Black,
 }
 
+impl ThemePref {
+    /// The value as rustyfiles stores it (and passes it in `--theme`); anything unknown follows the system.
+    pub fn from_setting(value: &str) -> ThemePref {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "light" => ThemePref::Light,
+            "dark" => ThemePref::Dark,
+            "black" => ThemePref::Black,
+            _ => ThemePref::System,
+        }
+    }
+}
+
 /// rustyfiles' `BackdropPref`, stored lowercase. `Glass` is rustyfiles' HyperGlass, which taskmanager doesn't reproduce.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Backdrop {
@@ -40,12 +52,7 @@ pub struct RfLook {
 pub fn parse_settings(text: &str) -> Result<RfLook, String> {
     let table: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
     let str_of = |key: &str| table.get(key).and_then(|v| v.as_str()).map(str::trim);
-    let theme = match str_of("theme") {
-        Some("light") => ThemePref::Light,
-        Some("dark") => ThemePref::Dark,
-        Some("black") => ThemePref::Black,
-        _ => ThemePref::System,
-    };
+    let theme = str_of("theme").map_or(ThemePref::System, ThemePref::from_setting);
     let backdrop = match str_of("backdrop") {
         Some("micaalt") => Backdrop::MicaAlt,
         Some("acrylic") => Backdrop::Acrylic,

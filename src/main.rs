@@ -28,12 +28,13 @@ fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
     let args = args::parse(std::env::args().skip(1));
     i18n::init(args.lang.as_deref());
+    let theme = args.theme.as_deref().map(look::rf_settings::ThemePref::from_setting);
 
     // gpui-kit 0.9.0 registers no icons on its own; the full catalogue, as rustyfiles does (the shield is not in the
     // default set). Icons are embedded in the exe and decoded only when drawn.
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
-        .run(|cx| {
+        .run(move |cx| {
             gpui_kit::init(cx);
             procs::view::bind_keys(cx);
             perf::bind_keys(cx);
@@ -51,7 +52,7 @@ fn main() {
                 ..base
             };
             gpui_kit::open_window(options, cx, |window, cx| {
-                cx.new(|cx| app::TaskManager::new(window, cx))
+                cx.new(|cx| app::TaskManager::new(theme, window, cx))
             })
             .expect("open the main window");
             cx.activate(true);

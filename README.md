@@ -12,6 +12,10 @@ The colours come from rustyfiles, not from a theme of taskmanager's own. taskman
 follows changes within about 2 s. The Windows accent colour is used unless rustyfiles sets its own. A broken file keeps
 the previous look. On Windows 10 there is no Mica, so the window is opaque.
 
+rustyfiles also passes `--theme` (its `theme` setting: `system`, `light`, `dark` or `black`) when it starts the
+add-on. It colours the first frame and stands in while `settings.toml` can't be found, as with a portable copy that
+keeps its settings elsewhere; when the file is there, the file wins, so later changes in rustyfiles still show.
+
 The settings are found in `%APPDATA%\rustyfiles`. Set `RUSTYFILES_CONFIG_DIR` to point taskmanager (and a rustyfiles
 test copy) at another folder, so trying a theme never touches the real settings.
 

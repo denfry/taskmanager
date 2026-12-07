@@ -10,7 +10,7 @@ use futures::channel::mpsc;
 
 use super::accent::{AccentShades, parse_palette};
 use super::resolve::Sources;
-use super::rf_settings::{RfLook, config_dir, parse_settings};
+use super::rf_settings::{RfLook, ThemePref, config_dir, parse_settings};
 use super::theme_folder::{ThemeColors, parse_theme_colors, theme_toml_path};
 
 /// How often the sources are checked. Changing a setting in rustyfiles shows up in taskmanager within this time.
@@ -39,6 +39,14 @@ pub fn next_sources(
         theme: pick(&prev.theme, theme),
         windows_accent,
         mica_supported,
+    }
+}
+
+/// The look when rustyfiles' settings.toml is not there: defaults, with the theme rustyfiles passed if it did.
+fn without_settings(theme_arg: Option<ThemePref>) -> RfLook {
+    RfLook {
+        theme: theme_arg.unwrap_or_default(),
+        ..RfLook::default()
     }
 }
 
@@ -106,7 +114,10 @@ impl<T: Clone> Cached<T> {
     }
 }
 
-pub fn watch() -> mpsc::Receiver<Sources> {
+/// `theme_arg` is `--theme`: rustyfiles' light/dark/black choice as it started the add-on. It is used while its
+/// settings.toml can't be found (a portable copy keeps it elsewhere); when the file is there, the file wins, so a
+/// change made in rustyfiles later still shows.
+pub fn watch(theme_arg: Option<ThemePref>) -> mpsc::Receiver<Sources> {
     let (mut tx, rx) = mpsc::channel::<Sources>(1);
     thread::Builder::new()
         .name("taskmanager-look".into())
@@ -119,10 +130,10 @@ pub fn watch() -> mpsc::Receiver<Sources> {
             loop {
                 let base = prev.clone().unwrap_or_default();
                 let settings_path = dir.as_ref().map(|d| d.join("settings.toml"));
-                let rf = pick(
-                    &base.rf,
-                    settings.get(settings_path.as_deref(), parse_settings),
-                );
+                let rf = match settings.get(settings_path.as_deref(), parse_settings) {
+                    None => without_settings(theme_arg),
+                    read => pick(&base.rf, read),
+                };
                 let theme_path = dir
                     .as_deref()
                     .zip(rf.theme_folder.as_deref())
@@ -173,6 +184,14 @@ mod tests {
             next_sources(&dark(), None, None, None, true).rf,
             RfLook::default()
         );
+    }
+
+    #[test]
+    fn without_settings_the_passed_theme_is_used() {
+        assert_eq!(without_settings(Some(ThemePref::Black)).theme, ThemePref::Black);
+        assert_eq!(without_settings(None), RfLook::default());
+        assert_eq!(ThemePref::from_setting("Dark"), ThemePref::Dark);
+        assert_eq!(ThemePref::from_setting("neon"), ThemePref::System);
     }
 
     #[test]

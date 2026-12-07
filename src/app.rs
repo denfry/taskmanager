@@ -14,6 +14,7 @@ use crate::collector;
 use crate::format;
 use crate::history::History;
 use crate::look::palette::hex;
+use crate::look::rf_settings::ThemePref;
 use crate::look::{self, Look, Sources};
 use crate::perf::{self, PerfState};
 use crate::procs::view::ProcessesView;
@@ -82,13 +83,15 @@ pub struct TaskManager {
 }
 
 impl TaskManager {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // the look first: the components created below read gpui-kit's theme
-        let sources = Sources::default();
+    pub fn new(theme_arg: Option<ThemePref>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // the look first: the components created below read gpui-kit's theme. Until the watcher has read rustyfiles'
+        // settings, the theme rustyfiles passed is used, so the first frame is already in the right colours.
+        let mut sources = Sources::default();
+        sources.rf.theme = theme_arg.unwrap_or_default();
         let look = look::resolve(&sources, look::is_dark(window.appearance()));
         look::apply(&look, window, cx);
 
-        let mut look_sources = look::watch::watch();
+        let mut look_sources = look::watch::watch(theme_arg);
         cx.spawn_in(window, async move |this, cx| {
             while let Some(sources) = look_sources.next().await {
                 let alive = this.update_in(cx, |this, window, cx| {
