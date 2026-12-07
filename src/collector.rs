@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::snapshot::{ProcInfo, ProcKey, Snapshot};
-use crate::win::{pdh, sysproc};
+use crate::win::{appinfo, pdh, sysproc};
 
 pub const INTERVAL: Duration = Duration::from_secs(1);
 
@@ -52,6 +52,9 @@ struct Collector {
     prev: HashMap<ProcKey, (u64, u64)>,
     /// Executable paths, read once per process: opening a process is the slow part.
     paths: HashMap<ProcKey, Option<Arc<PathBuf>>>,
+    /// Descriptions by program: many processes share one (a browser's dozens), and each is read once.
+    descriptions: HashMap<Arc<PathBuf>, Option<Arc<str>>>,
+    windir: PathBuf,
     prev_system: Option<(u64, u64, u64)>,
     last_refresh: Option<Instant>,
     buf: Vec<u64>,
@@ -63,6 +66,8 @@ impl Collector {
         Self {
             prev: HashMap::new(),
             paths: HashMap::new(),
+            descriptions: HashMap::new(),
+            windir: std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from),
             prev_system: None,
             last_refresh: None,
             buf: Vec::new(),
@@ -83,6 +88,7 @@ impl Collector {
         let (mem_total, mem_avail) = sysproc::memory().unwrap_or_default();
         let devices = self.counters.as_mut().map(|c| c.sample()).unwrap_or_default();
         let commit = sysproc::commit_and_cache();
+        let windows = appinfo::window_pids();
 
         // I/O counters are totals; turn the difference since the previous pass into a rate.
         let now = Instant::now();
@@ -133,10 +139,21 @@ impl Collector {
                     .or_insert_with(|| sysproc::image_path(r.pid).map(Arc::new))
                     .clone()
             };
+            let description = exe.as_ref().and_then(|e| {
+                self.descriptions
+                    .entry(e.clone())
+                    .or_insert_with(|| appinfo::file_description(e).map(Arc::from))
+                    .clone()
+            });
+            // Idle and System have no program file but are not services: Task Manager lists them as Windows'.
+            let windows_component = appinfo::is_windows_component(exe.as_deref().map(|p| p.as_path()), &self.windir);
             procs.push(ProcInfo {
                 pid: r.pid,
                 parent: r.parent,
                 name: r.name,
+                description,
+                has_window: windows.contains(&r.pid),
+                windows_component,
                 exe,
                 start_time: r.create_time,
                 // The idle process's "CPU" is the unused share of the machine; as in Task Manager's Processes tab it
@@ -150,6 +167,9 @@ impl Collector {
             });
         }
         self.paths.retain(|k, _| prev.contains_key(k));
+        // programs no process runs any more
+        let live: std::collections::HashSet<&Arc<PathBuf>> = procs.iter().filter_map(|p| p.exe.as_ref()).collect();
+        self.descriptions.retain(|k, _| live.contains(k));
         self.prev = prev;
 
         Snapshot {

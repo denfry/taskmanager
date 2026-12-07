@@ -1,6 +1,7 @@
 //! Windows-specific system access. Every function here may block on the system, so callers run
 //! them off the UI thread (see `crate::blocking`).
 
+pub mod appinfo;
 pub mod icons;
 pub mod pdh;
 pub mod process;

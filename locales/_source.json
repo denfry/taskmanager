@@ -204,10 +204,28 @@
   "en": "Tree"
  },
  {
-  "id": "53d91aad",
-  "key": "Apps",
-  "tr": "Apps",
-  "en": "Apps"
+  "id": "af6ee494",
+  "key": "By type",
+  "tr": "By type",
+  "en": "By type"
+ },
+ {
+  "id": "b3221656",
+  "key": "Apps ({n})",
+  "tr": "Apps ({n})",
+  "en": "Apps ({n})"
+ },
+ {
+  "id": "aea98233",
+  "key": "Background processes ({n})",
+  "tr": "Background processes ({n})",
+  "en": "Background processes ({n})"
+ },
+ {
+  "id": "e1bdf81c",
+  "key": "Windows processes ({n})",
+  "tr": "Windows processes ({n})",
+  "en": "Windows processes ({n})"
  },
  {
   "id": "5bc08dc6",

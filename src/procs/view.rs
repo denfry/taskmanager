@@ -306,9 +306,9 @@ impl Render for ProcessesView {
                             .rounded_md()
                             .border_1()
                             .border_color(border)
+                            .child(mode_button("mode-types", text::mode_types(), ViewMode::Types))
                             .child(mode_button("mode-list", text::mode_list(), ViewMode::List))
-                            .child(mode_button("mode-tree", text::mode_tree(), ViewMode::Tree))
-                            .child(mode_button("mode-apps", text::mode_apps(), ViewMode::Apps)),
+                            .child(mode_button("mode-tree", text::mode_tree(), ViewMode::Tree)),
                     )
                     .child(div().flex_1())
                     .child(

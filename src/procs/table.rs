@@ -10,7 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::heat;
-use super::model::{Row, RowKey, Sort, SortKey, ViewState, build_rows};
+use super::model::{Row, RowKey, Sort, SortKey, ViewMode, ViewState, build_rows};
 use super::view::{EndTask, EndTree, OpenLocation};
 use crate::format;
 use crate::icons::IconCache;
@@ -89,7 +89,8 @@ impl ProcTable {
     pub fn new(icons: IconCache) -> Self {
         Self {
             snap: None,
-            view: ViewState::default(),
+            // Windows 11's default: apps, background processes and Windows' own, each by its program name
+            view: ViewState { mode: ViewMode::Types, ..ViewState::default() },
             rows: Vec::new(),
             selected: None,
             icons,
@@ -122,6 +123,7 @@ impl ProcTable {
                     self.view.expanded_apps.insert(app.clone());
                 }
             }
+            RowKey::Section(_) => return,
         }
         self.rebuild();
     }
@@ -152,6 +154,9 @@ impl ProcTable {
         let Some(r) = self.rows.get(row_ix) else {
             return String::new();
         };
+        if let RowKey::Section(kind) = r.key {
+            return if col_ix == 0 { text::section(kind, r.members as usize) } else { String::new() };
+        }
         match col_ix {
             0 if r.members > 1 => format!("{} ({})", r.name, r.members),
             0 => r.name.clone(),
@@ -296,6 +301,20 @@ impl TableDelegate for ProcTable {
         let Some(row) = self.rows.get(row_ix).cloned() else {
             return div().into_any_element();
         };
+        // a section's heading: its name and how many processes it holds, no icon, nothing to expand
+        if matches!(row.key, RowKey::Section(_)) {
+            return div()
+                .size_full()
+                .flex()
+                .items_end()
+                .pb_1()
+                .ml(px(6.))
+                .text_sm()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(self.palette.text_secondary)
+                .child(self.cell_text(row_ix, 0))
+                .into_any_element();
+        }
         let icon = self
             .icons
             .get(row.exe.as_ref().unwrap_or(&*crate::icons::GENERIC_EXE));
@@ -396,6 +415,9 @@ impl TableDelegate for ProcTable {
         let Some(row) = self.rows.get(row_ix) else {
             return menu;
         };
+        if matches!(row.key, RowKey::Section(_)) {
+            return menu;
+        }
         let group = matches!(row.key, RowKey::App(_));
         menu.menu(
             if group { text::end_app() } else { text::end_task() },

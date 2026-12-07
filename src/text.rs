@@ -156,8 +156,19 @@ pub fn mode_list() -> &'static str {
 pub fn mode_tree() -> &'static str {
     t!("Tree")
 }
-pub fn mode_apps() -> &'static str {
-    t!("Apps")
+pub fn mode_types() -> &'static str {
+    t!("By type")
+}
+
+/// A section's heading in the By type view, with the number of processes in it.
+pub fn section(kind: crate::procs::model::Kind, n: usize) -> String {
+    use crate::procs::model::Kind;
+    let label = match kind {
+        Kind::App => t!("Apps ({n})"),
+        Kind::Background => t!("Background processes ({n})"),
+        Kind::Windows => t!("Windows processes ({n})"),
+    };
+    fill(label, &[("n", &n.to_string())])
 }
 pub fn open_location() -> &'static str {
     t!("Location")

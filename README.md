@@ -61,7 +61,10 @@ waits for the old window to close instead of handing the start back to it.
   towards red (full at CPU 25 %, memory 15 % of RAM, I/O 20 MB/s). The number keeps the text colour. The CPU, memory
   and I/O headers carry the machine's total above the name.
 - Search by name or PID prefix.
-- Views: a flat list, a process tree, and processes grouped by executable (the group row adds up its members).
+- Views: **By type** (the default, as Windows 11's Task Manager): Apps (programs with a window you can switch to),
+  Background processes and Windows processes (programs in the Windows folder, and those whose program can't be read
+  unelevated), each program by its own name from its version resource and its processes under one row that adds them
+  up. **List** and **Tree** show every process by its file name.
 - End a process, a whole application group, or a process tree. Every one of these asks for confirmation first. The
   `Delete` key ends the selected process.
 - Before terminating, the PID is checked against the process creation time, so a PID that was reused after the

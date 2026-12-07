@@ -15,8 +15,18 @@ pub enum ViewMode {
     List,
     /// Processes under their parents.
     Tree,
-    /// Processes of one executable under one expandable row.
-    Apps,
+    /// As Windows 11's Task Manager: Apps, Background processes and Windows processes, each process shown by its
+    /// program's own name and the processes of one program under one expandable row.
+    Types,
+}
+
+/// The three sections of the Types view, in their order on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Kind {
+    /// A program with a window the user can switch to.
+    App,
+    Background,
+    Windows,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +59,8 @@ pub enum RowKey {
     Proc(ProcKey),
     /// An application group, keyed by its lowercased executable path (or name when the path is hidden).
     App(String),
+    /// A section's heading in the Types view: not a process, nothing to end.
+    Section(Kind),
 }
 
 #[derive(Clone, Debug)]
@@ -83,7 +95,13 @@ pub struct ViewState {
 fn matches(p: &ProcInfo, filter: &str) -> bool {
     filter.is_empty()
         || p.name.to_lowercase().contains(filter)
+        || p.description.as_deref().is_some_and(|d| d.to_lowercase().contains(filter))
         || p.pid.to_string().starts_with(filter)
+}
+
+/// The name the Types view shows: the program's own name, or the file name when it has none.
+fn display_name(p: &ProcInfo) -> String {
+    p.description.as_deref().map_or_else(|| p.name.clone(), str::to_string)
 }
 
 fn cmp_f32(a: f32, b: f32) -> Ordering {
@@ -158,7 +176,7 @@ pub fn build_rows(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
             rows
         }
         ViewMode::Tree => build_tree(snap, view),
-        ViewMode::Apps => build_apps(snap, view),
+        ViewMode::Types => build_types(snap, view),
     }
 }
 
@@ -231,25 +249,36 @@ pub fn app_key(p: &ProcInfo) -> String {
     }
 }
 
-fn build_apps(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
+fn build_types(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
     let mut groups: HashMap<String, Vec<&ProcInfo>> = HashMap::new();
-    for p in snap.procs.iter().filter(|p| matches(p, &view.filter)) {
+    for p in &snap.procs {
         groups.entry(app_key(p)).or_default().push(p);
     }
+    // a search finds an application by any of its processes and then shows all of them
+    groups.retain(|_, members| members.iter().any(|p| matches(p, &view.filter)));
 
-    let mut heads: Vec<(Row, Vec<&ProcInfo>)> = groups
-        .into_iter()
-        .map(|(key, members)| {
-            if let [only] = members.as_slice() {
-                return (proc_row(only, 0), Vec::new());
-            }
+    // A program is an app when any of its processes has a window, as a browser's many processes count as one app.
+    let mut sections: HashMap<Kind, Vec<(Row, Vec<&ProcInfo>)>> = HashMap::new();
+    for (key, members) in groups {
+        let kind = if members.iter().any(|p| p.has_window) {
+            Kind::App
+        } else if members.iter().all(|p| p.windows_component) {
+            Kind::Windows
+        } else {
+            Kind::Background
+        };
+        let entry = if let [only] = members.as_slice() {
+            let mut row = proc_row(only, 0);
+            row.name = display_name(only);
+            (row, Vec::new())
+        } else {
             let first = members
                 .iter()
                 .min_by_key(|p| (p.start_time, p.pid))
                 .expect("group is not empty");
             let head = Row {
                 key: RowKey::App(key.clone()),
-                name: first.name.clone(),
+                name: display_name(first),
                 pid: None,
                 exe: first.exe.clone(),
                 cpu: members.iter().map(|p| p.cpu).sum::<f32>().min(100.0),
@@ -261,18 +290,45 @@ fn build_apps(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
                 members: members.len() as u32,
             };
             (head, members)
-        })
-        .collect();
-    heads.sort_by(|a, b| cmp_rows(&a.0, &b.0, view.sort));
+        };
+        sections.entry(kind).or_default().push(entry);
+    }
 
     let mut out = Vec::new();
-    for (head, members) in heads {
-        let expanded = head.expanded;
-        out.push(head);
-        if expanded {
-            let mut kids: Vec<Row> = members.iter().map(|p| proc_row(p, 1)).collect();
-            kids.sort_by(|a, b| cmp_rows(a, b, view.sort));
-            out.extend(kids);
+    for kind in [Kind::App, Kind::Background, Kind::Windows] {
+        let Some(mut heads) = sections.remove(&kind) else {
+            continue;
+        };
+        heads.sort_by(|a, b| cmp_rows(&a.0, &b.0, view.sort));
+        out.push(Row {
+            key: RowKey::Section(kind),
+            name: String::new(),
+            pid: None,
+            exe: None,
+            cpu: 0.0,
+            memory: 0,
+            io_bps: 0,
+            depth: 0,
+            expandable: false,
+            expanded: false,
+            // as Task Manager counts: applications, not their processes
+            members: heads.len() as u32,
+        });
+        for (head, members) in heads {
+            let expanded = head.expanded;
+            out.push(head);
+            if expanded {
+                let mut kids: Vec<Row> = members
+                    .iter()
+                    .map(|p| {
+                        let mut row = proc_row(p, 1);
+                        row.name = display_name(p);
+                        row
+                    })
+                    .collect();
+                kids.sort_by(|a, b| cmp_rows(a, b, view.sort));
+                out.extend(kids);
+            }
         }
     }
     out
@@ -294,6 +350,7 @@ pub fn row_targets(snap: &Snapshot, key: &RowKey) -> Vec<ProcKey> {
             .filter(|p| app_key(p) == *app)
             .map(|p| p.key())
             .collect(),
+        RowKey::Section(_) => Vec::new(),
     }
 }
 
@@ -334,6 +391,9 @@ mod tests {
             parent,
             name: name.into(),
             exe: Some(Arc::new(PathBuf::from(format!("C:\\Apps\\{name}")))),
+            description: None,
+            has_window: false,
+            windows_component: false,
             start_time: start,
             cpu,
             memory: mem,
@@ -486,43 +546,67 @@ mod tests {
         assert_eq!(names(&build_rows(&s, &view)), vec![("Idle", 0)]);
     }
 
-    #[test]
-    fn apps_group_by_executable_and_sum_usage() {
-        let view = ViewState {
-            mode: ViewMode::Apps,
+    fn types_sample() -> Snapshot {
+        let mut s = sample();
+        // chrome has a window in one of its processes; init and shell are Windows' own
+        s.procs[3].has_window = true;
+        s.procs[2].description = Some("Google Chrome".into());
+        s.procs[0].windows_component = true;
+        s.procs[1].windows_component = true;
+        s
+    }
+
+    fn types_view() -> ViewState {
+        ViewState {
+            mode: ViewMode::Types,
             sort: Sort {
                 key: SortKey::Memory,
                 desc: true,
             },
             ..Default::default()
-        };
-        let rows = build_rows(&sample(), &view);
-        assert_eq!(rows[0].key, RowKey::App("c:\\apps\\chrome.exe".into()));
-        assert_eq!(
-            (rows[0].members, rows[0].memory, rows[0].expanded),
-            (2, 600, false)
-        );
-        // single-process apps are plain rows
-        assert_eq!(rows.len(), 4);
-        assert!(rows[1..].iter().all(|r| matches!(r.key, RowKey::Proc(_))));
+        }
     }
 
     #[test]
-    fn expanded_app_lists_its_processes() {
-        let mut view = ViewState {
-            mode: ViewMode::Apps,
-            ..Default::default()
-        };
+    fn types_sort_programs_into_apps_background_and_windows() {
+        let rows = build_rows(&types_sample(), &types_view());
+        let keys: Vec<&RowKey> = rows.iter().map(|r| &r.key).collect();
+        assert_eq!(keys[0], &RowKey::Section(Kind::App));
+        assert_eq!(keys[1], &RowKey::App("c:\\apps\\chrome.exe".into()));
+        assert_eq!(keys[2], &RowKey::Section(Kind::Background));
+        assert_eq!(rows[3].pid, Some(5)); // Agent.exe
+        assert_eq!(keys[4], &RowKey::Section(Kind::Windows));
+        // the Windows section, by memory: shell (200) before init (10)
+        assert_eq!((rows[5].pid, rows[6].pid), (Some(2), Some(1)));
+        assert_eq!((rows[0].members, rows[2].members, rows[4].members), (1, 1, 2));
+    }
+
+    #[test]
+    fn a_group_sums_its_processes_and_takes_the_program_name() {
+        let rows = build_rows(&types_sample(), &types_view());
+        let chrome = &rows[1];
+        assert_eq!(chrome.name, "Google Chrome");
+        assert_eq!((chrome.members, chrome.memory, chrome.expanded), (2, 600, false));
+        assert!(row_targets(&types_sample(), &RowKey::Section(Kind::App)).is_empty());
+    }
+
+    #[test]
+    fn an_open_group_lists_its_processes_under_it() {
+        let mut view = types_view();
         view.expanded_apps.insert("c:\\apps\\chrome.exe".into());
-        let rows = build_rows(&sample(), &view);
-        let i = rows
-            .iter()
-            .position(|r| r.key == RowKey::App("c:\\apps\\chrome.exe".into()))
-            .unwrap();
+        let rows = build_rows(&types_sample(), &view);
         assert_eq!(
-            names(&rows[i..i + 3]),
-            vec![("chrome.exe", 0), ("chrome.exe", 1), ("chrome.exe", 1)]
+            names(&rows[1..4]),
+            vec![("Google Chrome", 0), ("Google Chrome", 1), ("chrome.exe", 1)]
         );
+    }
+
+    #[test]
+    fn search_finds_the_program_name_too() {
+        let mut view = types_view();
+        view.filter = "google".into();
+        let rows = build_rows(&types_sample(), &view);
+        assert_eq!(rows.len(), 4, "the section, the group open for the search, and its two processes");
     }
 
     #[test]

@@ -12,6 +12,13 @@ pub struct ProcInfo {
     pub parent: Option<u32>,
     pub name: String,
     pub exe: Option<Arc<PathBuf>>,
+    /// The program's own name from its version resource ("Google Chrome"), shown in place of the file name where
+    /// the table shows applications.
+    pub description: Option<Arc<str>>,
+    /// The process has a window the user can switch to: it is an app, in Task Manager's words.
+    pub has_window: bool,
+    /// Its program is part of Windows (in the Windows folder, or not readable at all unelevated).
+    pub windows_component: bool,
     /// Process creation time as a FILETIME (100 ns ticks since 1601). Together with the PID it identifies
     /// a process: PIDs are reused, so actions check this before touching a PID.
     pub start_time: u64,
