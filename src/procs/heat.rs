@@ -30,6 +30,11 @@ pub fn io(bytes_per_s: u64) -> f32 {
     intensity(bytes_per_s as f64, 64.0 * 1024.0, 20.0 * 1_048_576.0)
 }
 
+/// Share of the busiest engine; full at 25 %, as CPU.
+pub fn gpu(pct: f32) -> f32 {
+    intensity(pct as f64, 0.1, 25.0)
+}
+
 /// The cell's background for an intensity: `None` without load. The hue runs from yellow to a red-orange; the fill
 /// is stronger on a light window, where a faint yellow would not show.
 pub fn fill(t: f32, dark: bool) -> Option<Hsla> {

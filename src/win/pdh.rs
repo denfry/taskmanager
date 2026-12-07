@@ -16,7 +16,7 @@ use windows::core::{HSTRING, PCWSTR};
 /// Values above 100 are kept (a core boosting past its base speed reports more than 100 % performance).
 const NOCAP100: u32 = 0x8000;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct DeviceLoad {
     /// All physical disks together, bytes read + written per second.
     pub disk_bps: Option<u64>,
@@ -29,6 +29,9 @@ pub struct DeviceLoad {
     pub gpu: Option<f32>,
     /// The processors' current speed, MHz: the base frequency times the performance share.
     pub cpu_mhz: Option<u32>,
+    /// Each process's GPU figure, 0..=100, as Task Manager's GPU column: its busiest engine. Processes that use
+    /// no engine are not listed.
+    pub gpu_by_pid: HashMap<u32, f32>,
 }
 
 pub struct Counters {
@@ -81,6 +84,7 @@ impl Counters {
             return DeviceLoad::default();
         }
         let disk_idle = value(self.disk_idle, NOCAP100);
+        let gpu = array(self.gpu);
         let freq = value(self.cpu_freq, 0);
         let perf = value(self.cpu_perf, NOCAP100);
         DeviceLoad {
@@ -88,8 +92,9 @@ impl Counters {
             disk_active: disk_idle.map(|idle| (100.0 - idle).clamp(0.0, 100.0) as f32),
             net_rx_bps: array(self.net_rx).map(|v| to_u64(v.iter().map(|(_, x)| x).sum())),
             net_tx_bps: array(self.net_tx).map(|v| to_u64(v.iter().map(|(_, x)| x).sum())),
-            gpu: array(self.gpu).map(|v| busiest_engine(&v)),
+            gpu: gpu.as_deref().map(busiest_engine),
             cpu_mhz: freq.zip(perf).map(|(f, p)| (f * p / 100.0).round().max(0.0) as u32),
+            gpu_by_pid: gpu.as_deref().map(per_process).unwrap_or_default(),
         }
     }
 }
@@ -154,6 +159,21 @@ fn busiest_engine(instances: &[(String, f64)]) -> f32 {
     engines.values().fold(0.0f64, |m, v| m.max(*v)).clamp(0.0, 100.0) as f32
 }
 
+/// The busiest engine of each process: `pid_<n>_` starts every engine instance's name.
+fn per_process(instances: &[(String, f64)]) -> HashMap<u32, f32> {
+    let mut out: HashMap<u32, f32> = HashMap::new();
+    for (name, v) in instances {
+        let Some(pid) = name.strip_prefix("pid_").and_then(|r| r.split('_').next()).and_then(|p| p.parse().ok()) else {
+            continue;
+        };
+        if *v > 0.0 {
+            let e = out.entry(pid).or_default();
+            *e = e.max((*v as f32).clamp(0.0, 100.0));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -169,6 +189,20 @@ mod tests {
         assert_eq!(busiest_engine(&v), 35.0);
         assert_eq!(busiest_engine(&[]), 0.0);
         assert_eq!(busiest_engine(&[i("pid_1_luid_x_eng_0", 250.0)]), 100.0);
+    }
+
+    #[test]
+    fn each_process_gets_its_busiest_engine() {
+        let i = |n: &str, v: f64| (n.to_string(), v);
+        let m = per_process(&[
+            i("pid_10_luid_0x0_0x1_phys_0_eng_0_engtype_3D", 20.0),
+            i("pid_10_luid_0x0_0x1_phys_0_eng_3_engtype_VideoDecode", 30.0),
+            i("pid_11_luid_0x0_0x1_phys_0_eng_0_engtype_3D", 0.0),
+            i("garbage", 50.0),
+        ]);
+        assert_eq!(m.get(&10), Some(&30.0));
+        assert_eq!(m.get(&11), None);
+        assert_eq!(m.len(), 1);
     }
 
     #[test]

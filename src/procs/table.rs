@@ -22,9 +22,9 @@ use crate::text;
 const CELL_PAD: Pixels = px(8.);
 const HEAT_COLUMNS_START: usize = 2;
 
-/// CPU, memory and I/O: the columns whose cells are filled by load.
+/// CPU, memory, I/O and GPU: the columns whose cells are filled by load.
 fn is_heat_column(col_ix: usize) -> bool {
-    (HEAT_COLUMNS_START..=4).contains(&col_ix)
+    (HEAT_COLUMNS_START..=5).contains(&col_ix)
 }
 
 struct ColumnDef {
@@ -34,7 +34,7 @@ struct ColumnDef {
     sort: Option<SortKey>,
 }
 
-const COLUMNS: [ColumnDef; 6] = [
+const COLUMNS: [ColumnDef; 7] = [
     ColumnDef {
         key: "name",
         title: text::col_name,
@@ -64,6 +64,12 @@ const COLUMNS: [ColumnDef; 6] = [
         title: text::col_io,
         width: 110.0,
         sort: Some(SortKey::Io),
+    },
+    ColumnDef {
+        key: "gpu",
+        title: text::col_gpu,
+        width: 90.0,
+        sort: Some(SortKey::Gpu),
     },
     ColumnDef {
         key: "net",
@@ -135,6 +141,7 @@ impl ProcTable {
             2 => heat::cpu(r.cpu),
             3 => heat::memory(r.memory, mem_total),
             4 => heat::io(r.io_bps),
+            5 => heat::gpu(r.gpu),
             _ => 0.0,
         }
     }
@@ -146,6 +153,7 @@ impl ProcTable {
             2 => Some(format::percent(s.cpu_total)),
             3 if s.mem_total > 0 => Some(format::percent((s.mem_used as f64 / s.mem_total as f64 * 100.0) as f32)),
             4 => Some(format::rate(s.procs.iter().map(|p| p.io_bps).sum())),
+            5 => s.devices.gpu.map(format::percent),
             _ => None,
         }
     }
@@ -164,6 +172,7 @@ impl ProcTable {
             2 => format::percent(r.cpu),
             3 => format::bytes(r.memory),
             4 => format::rate(r.io_bps),
+            5 => format::percent(r.gpu),
             // Per-process network traffic needs an ETW session; it is not collected yet.
             _ => text::NO_VALUE.into(),
         }

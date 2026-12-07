@@ -36,6 +36,7 @@ pub enum SortKey {
     Cpu,
     Memory,
     Io,
+    Gpu,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +73,7 @@ pub struct Row {
     pub cpu: f32,
     pub memory: u64,
     pub io_bps: u64,
+    pub gpu: f32,
     pub depth: u16,
     /// The row can be expanded (it has children / members).
     pub expandable: bool,
@@ -123,6 +125,7 @@ fn cmp_rows(a: &Row, b: &Row, sort: Sort) -> Ordering {
         SortKey::Cpu => cmp_f32(a.cpu, b.cpu),
         SortKey::Memory => a.memory.cmp(&b.memory),
         SortKey::Io => a.io_bps.cmp(&b.io_bps),
+        SortKey::Gpu => cmp_f32(a.gpu, b.gpu),
     };
     let primary = if sort.desc {
         primary.reverse()
@@ -141,6 +144,7 @@ fn proc_row(p: &ProcInfo, depth: u16) -> Row {
         cpu: p.cpu,
         memory: p.memory,
         io_bps: p.io_bps,
+        gpu: p.gpu,
         depth,
         expandable: false,
         expanded: false,
@@ -284,6 +288,7 @@ fn build_types(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
                 cpu: members.iter().map(|p| p.cpu).sum::<f32>().min(100.0),
                 memory: members.iter().map(|p| p.memory).sum(),
                 io_bps: members.iter().map(|p| p.io_bps).sum(),
+                gpu: members.iter().map(|p| p.gpu).sum::<f32>().min(100.0),
                 depth: 0,
                 expandable: true,
                 expanded: !view.filter.is_empty() || view.expanded_apps.contains(&key),
@@ -308,6 +313,7 @@ fn build_types(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
             cpu: 0.0,
             memory: 0,
             io_bps: 0,
+            gpu: 0.0,
             depth: 0,
             expandable: false,
             expanded: false,
@@ -398,6 +404,7 @@ mod tests {
             cpu,
             memory: mem,
             io_bps: 0,
+            gpu: 0.0,
         }
     }
 

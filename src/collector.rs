@@ -160,6 +160,7 @@ impl Collector {
                 // is not shown as load (a red 95 % on it would read as a busy process).
                 cpu: if r.pid == 0 { 0.0 } else { share(cpu_ticks) },
                 memory: r.private_ws,
+                gpu: devices.gpu_by_pid.get(&r.pid).copied().unwrap_or(0.0),
                 io_bps: match secs {
                     Some(s) => (io_bytes as f64 / s) as u64,
                     None => 0,

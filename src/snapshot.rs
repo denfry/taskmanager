@@ -28,6 +28,8 @@ pub struct ProcInfo {
     pub memory: u64,
     /// Bytes read + written per second over the last interval, through files, devices and pipes: not only the disk.
     pub io_bps: u64,
+    /// The process's busiest GPU engine, 0..=100.
+    pub gpu: f32,
 }
 
 impl ProcInfo {

@@ -140,6 +140,9 @@ pub fn col_io() -> &'static str {
 pub fn col_io_tooltip() -> &'static str {
     t!("Reads and writes per second through files, devices and pipes: not only the disk")
 }
+pub fn col_gpu() -> &'static str {
+    t!("GPU")
+}
 pub fn col_network() -> &'static str {
     t!("Network")
 }

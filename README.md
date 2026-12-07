@@ -54,7 +54,7 @@ waits for the old window to close instead of handing the start back to it.
 
 ## Processes tab
 
-- Table with icon, name, PID, CPU, memory (private working set), I/O and network columns; click a column header to
+- Table with icon, name, PID, CPU, memory (private working set), I/O, GPU (the process's busiest engine) and network columns; click a column header to
   sort. I/O counts reads and writes through files, devices and pipes, not only the disk (its header tooltip says so);
   disk-only counters need administrator rights and are not read yet.
 - A busy cell is filled, as in Windows 11's Task Manager: pale yellow for a little load, deepening through orange
