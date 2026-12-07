@@ -8,15 +8,21 @@ use crate::history::POINTS;
 
 /// Fills its parent. `values` oldest first; `max` is the top of the scale (100 for percent). The newest point sits at
 /// the right edge, so a history shorter than a minute grows in from the right, the way the line will keep moving.
-pub fn sparkline(values: Vec<f32>, max: f32, color: Hsla) -> impl IntoElement {
+/// `slide` is the share of one step the line has still to move left after a new point came (1 just after it, 0 once
+/// settled), so the chart glides a step instead of jumping, as Task Manager's do; what leaves the chart is clipped.
+pub fn sparkline(values: Vec<f32>, max: f32, color: Hsla, slide: f32) -> impl IntoElement {
     canvas(
         |_, _, _| {},
-        move |bounds, _, window, _| paint(&values, max, color, bounds, window),
+        move |bounds, _, window, _| {
+            window.with_content_mask(Some(ContentMask { bounds }), |window| {
+                paint(&values, max, color, slide.clamp(0.0, 1.0), bounds, window)
+            })
+        },
     )
     .size_full()
 }
 
-fn paint(values: &[f32], max: f32, color: Hsla, bounds: Bounds<Pixels>, window: &mut Window) {
+fn paint(values: &[f32], max: f32, color: Hsla, slide: f32, bounds: Bounds<Pixels>, window: &mut Window) {
     let n = values.len();
     if n < 2 || max <= 0.0 || !max.is_finite() {
         return;
@@ -38,7 +44,7 @@ fn paint(values: &[f32], max: f32, color: Hsla, bounds: Bounds<Pixels>, window: 
         .iter()
         .enumerate()
         .map(|(i, v)| {
-            let x = right - step * (n - 1 - i) as f32;
+            let x = right - step * ((n - 1 - i) as f32 - slide);
             let share = if v.is_finite() {
                 (v / max).clamp(0.0, 1.0)
             } else {

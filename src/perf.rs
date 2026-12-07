@@ -25,6 +25,8 @@ pub fn bind_keys(cx: &mut App) {
 
 pub struct PerfState<'a> {
     pub histories: &'a Histories,
+    /// How far the charts have still to glide after the last point.
+    pub slide: f32,
     pub hardware: Option<&'a Hardware>,
     pub snap: Option<&'a Snapshot>,
     pub expanded: Option<Device>,
@@ -202,6 +204,7 @@ fn whole(s: &str) -> String {
 /// (a rate chart's scale changes with the traffic, so it has to say what the top means), the curve, and an
 /// invisible AreaChart on top for the hover tooltip.
 fn chart(
+    slide: f32,
     device: Device,
     values: Vec<f32>,
     top: f32,
@@ -243,7 +246,7 @@ fn chart(
             div()
                 .absolute()
                 .inset_0()
-                .child(sparkline(values, top, color)),
+                .child(sparkline(values, top, color, slide)),
         )
         .child(
             div()
@@ -258,7 +261,7 @@ fn chart(
         .into_any_element()
 }
 
-fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
+fn panel(p: Panel, expanded: bool, slide: f32, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
     let pal = &look.palette;
     let device = p.device;
     // a missing value is muted, as on the sidebar cards
@@ -270,7 +273,7 @@ fn panel(p: Panel, expanded: bool, look: &Look, cx: &mut Context<TaskManager>) -
     let body = match p.chart {
         Some((values, top)) => div()
             .h(px(if expanded { 200. } else { 120. }))
-            .child(chart(device, values, top, p.fmt, p.color, pal))
+            .child(chart(slide, device, values, top, p.fmt, p.color, pal))
             .into_any_element(),
         None => div()
             .h(px(if expanded { 200. } else { 120. }))
@@ -332,6 +335,7 @@ pub fn render(
     cx: &mut Context<TaskManager>,
 ) -> AnyElement {
     let expanded = s.expanded;
+    let slide = s.slide;
     let panels = panels(&s, look);
     // two columns; the GPU panel, last, takes the whole row when it would be alone in it, and an open panel does
     let odd = panels.len() % 2 == 1;
@@ -344,7 +348,7 @@ pub fn render(
             div()
                 .p_1()
                 .w(relative(if full { 1.0 } else { 0.5 }))
-                .child(panel(p, open, look, cx))
+                .child(panel(p, open, slide, look, cx))
                 .into_any_element()
         })
         .collect::<Vec<_>>();

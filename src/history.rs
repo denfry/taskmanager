@@ -9,6 +9,16 @@ use crate::snapshot::Snapshot;
 /// One minute at one snapshot a second.
 pub const POINTS: usize = 60;
 
+/// How long a chart takes to glide one step after a new point.
+pub const SLIDE: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// The share of a step the charts have still to move, `elapsed` after the last point came: 1 at once, then easing
+/// out to 0 (fast first, settling gently), and 0 for good after `SLIDE`.
+pub fn slide(elapsed: std::time::Duration) -> f32 {
+    let t = (elapsed.as_secs_f32() / SLIDE.as_secs_f32()).clamp(0.0, 1.0);
+    (1.0 - t).powi(3)
+}
+
 /// The network chart never scales below this, so an idle network is a flat line at the bottom, not magnified noise.
 pub const NET_FLOOR: f64 = 1_000_000.0; // 1 Mbit/s, in bits per second
 
@@ -173,6 +183,15 @@ mod tests {
         assert!(h.reading(Device::Disk(7)).chart.is_none());
         h.net.push(10.0);
         assert_eq!(h.reading(Device::Network).chart.unwrap().1, NET_FLOOR as f32);
+    }
+
+    #[test]
+    fn the_slide_eases_out_and_stops() {
+        use std::time::Duration;
+        assert_eq!(slide(Duration::ZERO), 1.0);
+        assert!(slide(SLIDE / 2) < 0.5, "most of the way in the first half");
+        assert_eq!(slide(SLIDE), 0.0);
+        assert_eq!(slide(Duration::from_secs(5)), 0.0);
     }
 
     #[test]

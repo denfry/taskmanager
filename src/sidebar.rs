@@ -16,6 +16,8 @@ pub struct SidebarState {
     pub page: Page,
     pub elevated: bool,
     pub cards: Vec<Card>,
+    /// How far the charts have still to glide after the last point (see `history::slide`).
+    pub slide: f32,
 }
 
 /// One device's card. `chart` is `None` while taskmanager doesn't collect that device's load: the card then shows
@@ -28,7 +30,7 @@ pub struct Card {
     pub chart: Option<(Vec<f32>, f32)>,
 }
 
-fn card(c: Card, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
+fn card(c: Card, slide: f32, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
     let p = &look.palette;
     let device = c.device;
     v_flex()
@@ -62,7 +64,7 @@ fn card(c: Card, look: &Look, cx: &mut Context<TaskManager>) -> AnyElement {
                 ),
         )
         .child(div().h(px(26.)).when_some(c.chart, |el, (values, max)| {
-            el.child(sparkline(values, max, c.color))
+            el.child(sparkline(values, max, c.color, slide))
         }))
         .on_click(cx.listener(move |this, _, window, cx| this.open_device(device, window, cx)))
         .into_any_element()
@@ -104,7 +106,7 @@ pub fn render(state: SidebarState, look: &Look, cx: &mut Context<TaskManager>) -
     let cards = state
         .cards
         .into_iter()
-        .map(|c| card(c, look, cx))
+        .map(|c| card(c, state.slide, look, cx))
         .collect::<Vec<_>>();
     let nav = Page::ALL
         .into_iter()

@@ -117,6 +117,9 @@ pub fn device_color(device: Device, m: &crate::look::palette::MetricColors) -> H
     }
 }
 
+/// The glide's frame interval: 30 frames a second is smooth for a line moving a few pixels.
+const GLIDE_FRAME: std::time::Duration = std::time::Duration::from_millis(33);
+
 pub struct TaskManager {
     page: Page,
     processes: Entity<ProcessesView>,
@@ -128,6 +131,8 @@ pub struct TaskManager {
     histories: Histories,
     /// What the machine is (processor, memory, graphics, network), read once in the background.
     hardware: Option<Arc<crate::win::hwinfo::Hardware>>,
+    /// When the last snapshot came: the charts glide a step from it (see `history::slide`).
+    pushed_at: Option<std::time::Instant>,
     /// The Performance panel shown open (full width, with details).
     expanded: Option<Device>,
     perf_focus: FocusHandle,
@@ -183,10 +188,24 @@ impl TaskManager {
                     this.processes.update(cx, |p, cx| p.apply(snap.clone(), cx));
                     this.histories.push(&snap);
                     this.last = Some(snap);
+                    this.pushed_at = Some(std::time::Instant::now());
                     cx.notify();
+                    this.motion(cx)
                 });
-                if alive.is_err() {
+                let Ok(motion) = alive else {
                     break; // dropping the receiver stops the collector
+                };
+                // The glide: a redraw every GLIDE_FRAME until it settles, not one per display frame, so the charts
+                // move smoothly at a fraction of the cost (the tables are cached and not laid out again).
+                if motion {
+                    let mut left = crate::history::SLIDE;
+                    while !left.is_zero() {
+                        cx.background_executor().timer(GLIDE_FRAME).await;
+                        left = left.saturating_sub(GLIDE_FRAME);
+                        if this.update(cx, |_, cx| cx.notify()).is_err() {
+                            return;
+                        }
+                    }
                 }
             }
         })
@@ -223,6 +242,7 @@ impl TaskManager {
             sources,
             histories: Histories::default(),
             hardware: None,
+            pushed_at: None,
             expanded: None,
             perf_focus: cx.focus_handle(),
         }
@@ -280,6 +300,15 @@ impl TaskManager {
                 }
             })
             .collect()
+    }
+
+    /// The charts glide: rustyfiles' Animations setting allows motion, and with "system" Windows' animation effects.
+    fn motion(&self, cx: &App) -> bool {
+        match self.sources.rf.animations {
+            crate::look::rf_settings::Animations::On => true,
+            crate::look::rf_settings::Animations::Off => false,
+            crate::look::rf_settings::Animations::System => !cx.reduce_motion(),
+        }
     }
 
     pub fn relaunch_elevated(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -341,15 +370,22 @@ impl TaskManager {
 
 impl Render for TaskManager {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let slide = match self.pushed_at {
+            Some(t) if self.motion(cx) => crate::history::slide(t.elapsed()),
+            _ => 0.0,
+        };
         let look = self.look;
         let p = look.palette;
         let page = match self.page {
-            Page::Processes => self.processes.clone().into_any_element(),
-            Page::Services => self.services.clone().into_any_element(),
+            // cached: the charts' glide redraws the window every frame for a moment after each snapshot, and the
+            // tables, which haven't changed, are then taken from the previous frame instead of laid out again
+            Page::Processes => self.processes.clone().cached(StyleRefinement::default().size_full()).into_any_element(),
+            Page::Services => self.services.clone().cached(StyleRefinement::default().size_full()).into_any_element(),
             // built only while open: a hidden page does no work
             Page::Performance => perf::render(
                 PerfState {
                     histories: &self.histories,
+                    slide,
                     hardware: self.hardware.as_deref(),
                     snap: self.last.as_deref(),
                     expanded: self.expanded,
@@ -372,6 +408,7 @@ impl Render for TaskManager {
                 page: self.page,
                 elevated: self.elevated,
                 cards: self.cards(),
+                slide,
             },
             &look,
             cx,

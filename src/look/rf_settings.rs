@@ -27,6 +27,16 @@ impl ThemePref {
     }
 }
 
+/// rustyfiles' `AnimPref` (Settings > Appearance > Animations): the charts glide only when it allows motion.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Animations {
+    /// As Windows' "Animation effects" says.
+    #[default]
+    System,
+    On,
+    Off,
+}
+
 /// rustyfiles' `BackdropPref`, stored lowercase. `Glass` is rustyfiles' HyperGlass, which taskmanager doesn't reproduce.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Backdrop {
@@ -45,6 +55,7 @@ pub struct RfLook {
     pub accent: Option<u32>,
     pub backdrop: Backdrop,
     pub theme_folder: Option<String>,
+    pub animations: Animations,
 }
 
 /// Reads the keys one by one instead of deserializing the whole file: a newer rustyfiles may write a value taskmanager
@@ -60,7 +71,13 @@ pub fn parse_settings(text: &str) -> Result<RfLook, String> {
         Some("glass") => Backdrop::Glass,
         _ => Backdrop::Mica,
     };
+    let animations = match str_of("animations") {
+        Some("on") => Animations::On,
+        Some("off") => Animations::Off,
+        _ => Animations::System,
+    };
     Ok(RfLook {
+        animations,
         theme,
         accent: str_of("accent_color").and_then(parse_hex),
         backdrop,
@@ -107,8 +124,11 @@ mod tests {
                 accent: Some(0xFF8800),
                 backdrop: Backdrop::Solid,
                 theme_folder: Some("Nord".into()),
+                animations: Animations::System,
             }
         );
+        assert_eq!(parse_settings("animations = \"on\"").unwrap().animations, Animations::On);
+        assert_eq!(parse_settings("animations = \"off\"").unwrap().animations, Animations::Off);
     }
 
     #[test]
