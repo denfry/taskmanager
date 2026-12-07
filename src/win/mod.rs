@@ -4,6 +4,7 @@
 pub mod appinfo;
 pub mod hwinfo;
 pub mod icons;
+pub mod netetw;
 pub mod pdh;
 pub mod process;
 pub mod registry;

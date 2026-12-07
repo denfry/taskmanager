@@ -246,6 +246,10 @@ pub fn col_io_tooltip() -> &'static str {
 pub fn col_gpu() -> &'static str {
     t!("GPU")
 }
+/// The Network header's tooltip while per-process traffic can't be counted.
+pub fn col_network_tooltip() -> &'static str {
+    t!("Network traffic per process needs administrator rights: use Run as administrator at the bottom of the sidebar. The total above is the whole machine's.")
+}
 pub fn col_network() -> &'static str {
     t!("Network")
 }

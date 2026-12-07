@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use crate::snapshot::{ProcInfo, ProcKey, Snapshot};
-use crate::win::{appinfo, pdh, sysproc};
+use crate::win::{appinfo, netetw, pdh, sysproc};
 
 pub const INTERVAL: Duration = Duration::from_secs(1);
 
@@ -59,6 +59,8 @@ struct Collector {
     last_refresh: Option<Instant>,
     buf: Vec<u64>,
     counters: Option<pdh::Counters>,
+    /// The per-process network trace runs: only as administrator.
+    net: bool,
 }
 
 impl Collector {
@@ -72,6 +74,10 @@ impl Collector {
             last_refresh: None,
             buf: Vec::new(),
             counters: pdh::Counters::open(),
+            net: crate::win::shell::is_elevated()
+                && netetw::start()
+                    .map_err(|e| log::warn!("per-process network traffic: {e}"))
+                    .is_ok(),
         }
     }
 
@@ -89,6 +95,7 @@ impl Collector {
         let devices = self.counters.as_mut().map(|c| c.sample()).unwrap_or_default();
         let commit = sysproc::commit_and_cache();
         let windows = appinfo::window_pids();
+        let net = self.net.then(netetw::take);
 
         // I/O counters are totals; turn the difference since the previous pass into a rate.
         let now = Instant::now();
@@ -166,6 +173,10 @@ impl Collector {
                 cpu: if r.pid == 0 { 0.0 } else { share(cpu_ticks) },
                 memory: r.private_ws,
                 gpu: devices.gpu_by_pid.get(&r.pid).copied().unwrap_or(0.0),
+                net_bps: net.as_ref().map(|m| match (m.get(&r.pid), secs) {
+                    (Some((sent, received)), Some(s)) => ((sent + received) as f64 * 8.0 / s) as u64,
+                    _ => 0,
+                }),
                 io_bps: match secs {
                     Some(s) => (io_bytes as f64 / s) as u64,
                     None => 0,
@@ -182,6 +193,7 @@ impl Collector {
             taken: now,
             procs,
             threads,
+            net_per_process: self.net,
             cpu_total: share(busy),
             mem_used: mem_total.saturating_sub(mem_avail),
             mem_total,

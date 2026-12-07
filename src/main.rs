@@ -49,7 +49,12 @@ fn main() {
             gpui_kit::init(cx);
             procs::view::bind_keys(cx);
             perf::bind_keys(cx);
-            cx.on_window_closed(|cx, _| cx.quit()).detach();
+            cx.on_window_closed(|cx, _| {
+                // a trace session outlives its process unless it is stopped
+                win::netetw::stop();
+                cx.quit();
+            })
+            .detach();
 
             let bounds = Bounds::centered(None, size(px(1180.), px(760.)), cx);
             // gpui-kit's title bar draws the caption itself (in the palette's colours) and moves the window

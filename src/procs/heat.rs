@@ -35,6 +35,11 @@ pub fn gpu(pct: f32) -> f32 {
     intensity(pct as f64, 0.1, 25.0)
 }
 
+/// Bits per second; full at 20 Mbit/s.
+pub fn net(bits_per_s: u64) -> f32 {
+    intensity(bits_per_s as f64, 8_000.0, 20_000_000.0)
+}
+
 /// The cell's background for an intensity: `None` without load. The hue runs from yellow to a red-orange; the fill
 /// is stronger on a light window, where a faint yellow would not show.
 pub fn fill(t: f32, dark: bool) -> Option<Hsla> {

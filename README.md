@@ -78,7 +78,12 @@ waits for the old window to close instead of handing the start back to it.
   taskmanager elevated.
 - The status line shows the process count, how long a collection pass takes, and what taskmanager itself costs.
 
-The network column shows `—` for now. Per-process traffic needs an ETW session, which isn't collected yet.
+The Network column counts each process's traffic from an ETW session on the Microsoft-Windows-Kernel-Network
+provider (TCP and UDP send and receive, IPv4 and IPv6), as Resource Monitor does (`src/win/netetw.rs`). Traffic that
+never leaves the machine (loopback, or between two of its own addresses) is left out, as the adapters leave it out.
+Such a session needs administrator rights: unelevated the column shows `—` and its header says to restart as
+administrator; the header's total, the whole machine's, is known either way. The session is stopped when the window
+closes, and one left behind by a crash is stopped at the next start.
 
 ## Performance tab
 

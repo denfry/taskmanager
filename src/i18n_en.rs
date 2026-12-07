@@ -33,6 +33,7 @@ pub const EN: &[(&str, &str)] = &[
     ("I/O", "I/O"),
     ("Reads and writes per second through files, devices and pipes: not only the disk", "Reads and writes per second through files, devices and pipes: not only the disk"),
     ("Search by name or PID", "Search by name or PID"),
+    ("Network traffic per process needs administrator rights: use Run as administrator at the bottom of the sidebar. The total above is the whole machine's.", "Network traffic per process needs administrator rights: use Run as administrator at the bottom of the sidebar. The total above is the whole machine's."),
     ("List", "List"),
     ("Tree", "Tree"),
     ("By type", "By type"),

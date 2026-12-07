@@ -186,6 +186,12 @@
   "en": "Search by name or PID"
  },
  {
+  "id": "29b88876",
+  "key": "Network traffic per process needs administrator rights: use Run as administrator at the bottom of the sidebar. The total above is the whole machine's.",
+  "tr": "Network traffic per process needs administrator rights: use Run as administrator at the bottom of the sidebar. The total above is the whole machine's.",
+  "en": "Network traffic per process needs administrator rights: use Run as administrator at the bottom of the sidebar. The total above is the whole machine's."
+ },
+ {
   "id": "8d2937a1",
   "key": "List",
   "tr": "List",

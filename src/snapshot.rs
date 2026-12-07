@@ -32,6 +32,8 @@ pub struct ProcInfo {
     pub io_bps: u64,
     /// The process's busiest GPU engine, 0..=100.
     pub gpu: f32,
+    /// Bits per second sent + received; `None` unelevated, where Windows doesn't let them be counted.
+    pub net_bps: Option<u64>,
 }
 
 impl ProcInfo {
@@ -56,6 +58,8 @@ pub struct Snapshot {
     pub procs: Vec<ProcInfo>,
     /// Threads of every process together.
     pub threads: u32,
+    /// Per-process network traffic is being counted (Task Manager runs as administrator).
+    pub net_per_process: bool,
     /// Whole-machine CPU load, 0..=100.
     pub cpu_total: f32,
     pub mem_used: u64,

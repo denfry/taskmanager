@@ -22,9 +22,9 @@ use crate::text;
 const CELL_PAD: Pixels = px(8.);
 const HEAT_COLUMNS_START: usize = 2;
 
-/// CPU, memory, I/O and GPU: the columns whose cells are filled by load.
+/// CPU, memory, I/O, GPU and network: the columns whose cells are filled by load.
 fn is_heat_column(col_ix: usize) -> bool {
-    (HEAT_COLUMNS_START..=5).contains(&col_ix)
+    (HEAT_COLUMNS_START..=6).contains(&col_ix)
 }
 
 struct ColumnDef {
@@ -75,7 +75,7 @@ const COLUMNS: [ColumnDef; 7] = [
         key: "net",
         title: text::col_network,
         width: 100.0,
-        sort: None,
+        sort: Some(SortKey::Net),
     },
 ];
 
@@ -142,6 +142,7 @@ impl ProcTable {
             3 => heat::memory(r.memory, mem_total),
             4 => heat::io(r.io_bps),
             5 => heat::gpu(r.gpu),
+            6 => r.net_bps.map_or(0.0, heat::net),
             _ => 0.0,
         }
     }
@@ -154,6 +155,12 @@ impl ProcTable {
             3 if s.mem_total > 0 => Some(format::percent((s.mem_used as f64 / s.mem_total as f64 * 100.0) as f32)),
             4 => Some(format::rate(s.procs.iter().map(|p| p.io_bps).sum())),
             5 => s.devices.gpu.map(format::percent),
+            // the whole machine's traffic, from the adapters' counters: known even unelevated
+            6 => s
+                .devices
+                .net_rx_bps
+                .zip(s.devices.net_tx_bps)
+                .map(|(rx, tx)| format::bits((rx + tx) * 8)),
             _ => None,
         }
     }
@@ -173,7 +180,8 @@ impl ProcTable {
             3 => format::bytes(r.memory),
             4 => format::rate(r.io_bps),
             5 => format::percent(r.gpu),
-            // Per-process network traffic needs an ETW session; it is not collected yet.
+            // unelevated Windows doesn't let a process's traffic be counted: "—", and the header says why
+            6 => r.net_bps.map_or_else(|| text::NO_VALUE.into(), format::bits),
             _ => text::NO_VALUE.into(),
         }
     }
@@ -242,6 +250,7 @@ impl TableDelegate for ProcTable {
     ) -> impl IntoElement {
         let def = &COLUMNS[col_ix];
         let total = self.column_total(col_ix);
+        let net_counted = self.snap.as_ref().is_some_and(|s| s.net_per_process);
         let (text, muted) = (self.palette.text, self.palette.text_secondary);
         div()
             .id(def.key)
@@ -260,6 +269,9 @@ impl TableDelegate for ProcTable {
             })
             .when(def.sort == Some(SortKey::Io), |el| {
                 el.tooltip(|window, cx| Tooltip::new(text::col_io_tooltip()).build(window, cx))
+            })
+            .when(def.sort == Some(SortKey::Net) && !net_counted, |el| {
+                el.tooltip(|window, cx| Tooltip::new(text::col_network_tooltip()).build(window, cx))
             })
     }
 

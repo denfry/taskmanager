@@ -37,6 +37,7 @@ pub enum SortKey {
     Memory,
     Io,
     Gpu,
+    Net,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +75,8 @@ pub struct Row {
     pub memory: u64,
     pub io_bps: u64,
     pub gpu: f32,
+    /// Bits per second; `None` when not counted (unelevated).
+    pub net_bps: Option<u64>,
     /// Efficiency mode is on: for a group, in every one of its processes.
     pub efficiency: bool,
     pub depth: u16,
@@ -128,6 +131,7 @@ fn cmp_rows(a: &Row, b: &Row, sort: Sort) -> Ordering {
         SortKey::Memory => a.memory.cmp(&b.memory),
         SortKey::Io => a.io_bps.cmp(&b.io_bps),
         SortKey::Gpu => cmp_f32(a.gpu, b.gpu),
+        SortKey::Net => a.net_bps.cmp(&b.net_bps),
     };
     let primary = if sort.desc {
         primary.reverse()
@@ -147,6 +151,7 @@ fn proc_row(p: &ProcInfo, depth: u16) -> Row {
         memory: p.memory,
         io_bps: p.io_bps,
         gpu: p.gpu,
+        net_bps: p.net_bps,
         efficiency: p.efficiency,
         depth,
         expandable: false,
@@ -292,6 +297,7 @@ fn build_types(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
                 memory: members.iter().map(|p| p.memory).sum(),
                 io_bps: members.iter().map(|p| p.io_bps).sum(),
                 gpu: members.iter().map(|p| p.gpu).sum::<f32>().min(100.0),
+                net_bps: members.iter().map(|p| p.net_bps).sum(),
                 efficiency: members.iter().all(|p| p.efficiency),
                 depth: 0,
                 expandable: true,
@@ -318,6 +324,7 @@ fn build_types(snap: &Snapshot, view: &ViewState) -> Vec<Row> {
             memory: 0,
             io_bps: 0,
             gpu: 0.0,
+            net_bps: None,
             efficiency: false,
             depth: 0,
             expandable: false,
@@ -411,6 +418,7 @@ mod tests {
             memory: mem,
             io_bps: 0,
             gpu: 0.0,
+            net_bps: None,
         }
     }
 
@@ -419,6 +427,7 @@ mod tests {
             taken: Instant::now(),
             procs,
             threads: 0,
+            net_per_process: false,
             cpu_total: 0.0,
             mem_used: 0,
             mem_total: 0,
