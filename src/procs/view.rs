@@ -42,7 +42,12 @@ pub struct ProcessesView {
 impl ProcessesView {
     pub fn new(elevated: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (icons, mut icon_rx) = IconCache::new();
-        let table = cx.new(|cx| TableState::new(ProcTable::new(icons), window, cx).sortable(true));
+        let table = cx.new(|cx| {
+            TableState::new(ProcTable::new(icons), window, cx)
+                .sortable(true)
+                // a click on a header must not paint its whole column as selected
+                .col_selectable(false)
+        });
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(text::search_placeholder()));
 
         let subs = vec![
@@ -341,7 +346,8 @@ impl Render for ProcessesView {
                 div()
                     .flex_1()
                     .min_h_0()
-                    .child(DataTable::new(&self.table).stripe(true)),
+                    // tall enough for a load column's total above its name
+                    .child(DataTable::new(&self.table).stripe(true).header_row_height(px(44.))),
             )
     }
 }

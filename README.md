@@ -57,8 +57,9 @@ waits for the old window to close instead of handing the start back to it.
 - Table with icon, name, PID, CPU, memory (private working set), I/O and network columns; click a column header to
   sort. I/O counts reads and writes through files, devices and pipes, not only the disk (its header tooltip says so);
   disk-only counters need administrator rights and are not read yet.
-- A number that is busy turns warm (orange) and then hot (red): CPU from 5 % / 25 %, memory from 5 % / 15 % of RAM,
-  I/O from 1 MB/s / 20 MB/s. Only the number changes colour.
+- A busy cell is filled, as in Windows 11's Task Manager: pale yellow for a little load, deepening through orange
+  towards red (full at CPU 25 %, memory 15 % of RAM, I/O 20 MB/s). The number keeps the text colour. The CPU, memory
+  and I/O headers carry the machine's total above the name.
 - Search by name or PID prefix.
 - Views: a flat list, a process tree, and processes grouped by executable (the group row adds up its members).
 - End a process, a whole application group, or a process tree. Every one of these asks for confirmation first. The

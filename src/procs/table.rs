@@ -5,11 +5,11 @@ use std::sync::Arc;
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::table::{Column, ColumnSort, TableDelegate, TableState};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::heat::{Heat, cpu_heat, io_heat, mem_heat};
+use super::heat;
 use super::model::{Row, RowKey, Sort, SortKey, ViewState, build_rows};
 use super::view::{EndTask, EndTree, OpenLocation};
 use crate::format;
@@ -17,6 +17,15 @@ use crate::icons::IconCache;
 use crate::look::palette::{MetricColors, Palette, metric_colors};
 use crate::snapshot::Snapshot;
 use crate::text;
+
+/// The table's own cell padding at its size (gpui-component's `Size::Medium`), kept inside the filled load cells.
+const CELL_PAD: Pixels = px(8.);
+const HEAT_COLUMNS_START: usize = 2;
+
+/// CPU, memory and I/O: the columns whose cells are filled by load.
+fn is_heat_column(col_ix: usize) -> bool {
+    (HEAT_COLUMNS_START..=4).contains(&col_ix)
+}
 
 struct ColumnDef {
     key: &'static str,
@@ -117,13 +126,25 @@ impl ProcTable {
         self.rebuild();
     }
 
-    fn heat(&self, r: &Row, col_ix: usize) -> Heat {
+    /// How much of a load column's fill a row gets, 0..=1 (`heat`); 0 for the other columns.
+    fn heat(&self, r: &Row, col_ix: usize) -> f32 {
         let mem_total = self.snap.as_ref().map_or(0, |s| s.mem_total);
         match col_ix {
-            2 => cpu_heat(r.cpu),
-            3 => mem_heat(r.memory, mem_total),
-            4 => io_heat(r.io_bps),
-            _ => Heat::Normal,
+            2 => heat::cpu(r.cpu),
+            3 => heat::memory(r.memory, mem_total),
+            4 => heat::io(r.io_bps),
+            _ => 0.0,
+        }
+    }
+
+    /// The machine's total over a load column, shown above its name as in Windows' Task Manager: "46%" over "CPU".
+    fn column_total(&self, col_ix: usize) -> Option<String> {
+        let s = self.snap.as_ref()?;
+        match col_ix {
+            2 => Some(format::percent(s.cpu_total)),
+            3 if s.mem_total > 0 => Some(format::percent((s.mem_used as f64 / s.mem_total as f64 * 100.0) as f32)),
+            4 => Some(format::rate(s.procs.iter().map(|p| p.io_bps).sum())),
+            _ => None,
         }
     }
 
@@ -185,6 +206,10 @@ impl TableDelegate for ProcTable {
         if col_ix > 0 {
             col = col.text_right();
         }
+        // a load cell is filled edge to edge, so it keeps its padding inside (see `render_td`)
+        if is_heat_column(col_ix) {
+            col = col.p_0();
+        }
         if let Some(key) = def.sort {
             col = col.sortable();
             if key == Sort::default().key {
@@ -202,10 +227,23 @@ impl TableDelegate for ProcTable {
         _: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
         let def = &COLUMNS[col_ix];
+        let total = self.column_total(col_ix);
+        let (text, muted) = (self.palette.text, self.palette.text_secondary);
         div()
             .id(def.key)
             .size_full()
-            .child((def.title)())
+            .when(is_heat_column(col_ix), |el| el.pl(CELL_PAD))
+            .map(|el| match total {
+                Some(total) => el.child(
+                    v_flex()
+                        .size_full()
+                        .justify_center()
+                        .items_end()
+                        .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(text).child(total))
+                        .child(div().text_xs().text_color(muted).child((def.title)())),
+                ),
+                None => el.child((def.title)()),
+            })
             .when(def.sort == Some(SortKey::Io), |el| {
                 el.tooltip(|window, cx| Tooltip::new(text::col_io_tooltip()).build(window, cx))
             })
@@ -237,21 +275,22 @@ impl TableDelegate for ProcTable {
         cx: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
         if col_ix != 0 {
-            let heat = self
-                .rows
-                .get(row_ix)
-                .map_or(Heat::Normal, |r| self.heat(r, col_ix));
-            let color = match heat {
-                Heat::Normal => self.palette.text,
-                Heat::Warm => self.metrics.warm,
-                Heat::Hot => self.metrics.hot,
-            };
-            return div()
-                .text_color(color)
-                .when(heat == Heat::Hot, |el| el.font_weight(FontWeight::SEMIBOLD))
+            let t = self.rows.get(row_ix).map_or(0.0, |r| self.heat(r, col_ix));
+            let cell = div()
+                .text_color(self.palette.text)
                 // tabular digits: numbers in a column line up and don't jiggle as they change
                 .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
-                .child(self.cell_text(row_ix, col_ix))
+                .child(self.cell_text(row_ix, col_ix));
+            if !is_heat_column(col_ix) {
+                return cell.into_any_element();
+            }
+            return cell
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_end()
+                .px(CELL_PAD)
+                .when_some(heat::fill(t, self.palette.dark), |el, bg| el.bg(bg))
                 .into_any_element();
         }
         let Some(row) = self.rows.get(row_ix).cloned() else {
