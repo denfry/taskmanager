@@ -2,7 +2,6 @@
 //! writes Turkish keys, and its maintainer, who writes the Turkish, will replace them (gelenmedya/rustyfiles#1156).
 
 pub const EN: &[(&str, &str)] = &[
-    ("Task Manager", "Task Manager"),
     ("Processes", "Processes"),
     ("Performance", "Performance"),
     ("Startup apps", "Startup apps"),
@@ -26,7 +25,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Collecting data…", "Collecting data…"),
     ("Processes: {n}", "Processes: {n}"),
     ("Threads: {n}", "Threads: {n}"),
-    ("Task Manager: {cpu} CPU, {memory}", "Task Manager: {cpu} CPU, {memory}"),
+    ("HyperTask: {cpu} CPU, {memory}", "HyperTask: {cpu} CPU, {memory}"),
     ("No new data for {n} s: the system is responding slowly", "No new data for {n} s: the system is responding slowly"),
     ("collected in {n} ms", "collected in {n} ms"),
     ("Name", "Name"),
@@ -69,7 +68,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Cancel", "Cancel"),
     ("Unsaved data in these programs will be lost.", "Unsaved data in these programs will be lost."),
     ("The processes have already ended", "The processes have already ended"),
-    ("Restart Task Manager as administrator (the button at the bottom of the sidebar).", "Restart Task Manager as administrator (the button at the bottom of the sidebar)."),
+    ("Restart HyperTask as administrator (the button at the bottom of the sidebar).", "Restart HyperTask as administrator (the button at the bottom of the sidebar)."),
     ("“{name}” has already ended", "“{name}” has already ended"),
     ("End “{name}” (PID {pid})?", "End “{name}” (PID {pid})?"),
     ("End all {n} processes of “{name}”?", "End all {n} processes of “{name}”?"),

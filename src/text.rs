@@ -4,7 +4,7 @@
 use crate::i18n::{fill, t};
 
 pub fn app_name() -> &'static str {
-    t!("Task Manager")
+    "HyperTask"
 }
 
 // Pages
@@ -212,7 +212,7 @@ pub fn threads_count(value: &str) -> String {
 
 /// The add-on's own cost, shown so its frugality can be checked at a glance.
 pub fn own_usage(cpu: &str, memory: &str) -> String {
-    fill(t!("Task Manager: {cpu} CPU, {memory}"), &[("cpu", cpu), ("memory", memory)])
+    fill(t!("HyperTask: {cpu} CPU, {memory}"), &[("cpu", cpu), ("memory", memory)])
 }
 
 pub fn stale_data(secs: u64) -> String {
@@ -374,7 +374,7 @@ pub fn already_ended_all() -> &'static str {
 }
 /// Appended to a message after a space.
 pub fn restart_as_admin_hint() -> &'static str {
-    t!("Restart Task Manager as administrator (the button at the bottom of the sidebar).")
+    t!("Restart HyperTask as administrator (the button at the bottom of the sidebar).")
 }
 
 pub fn already_ended(name: &str) -> String {

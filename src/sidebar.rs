@@ -20,7 +20,7 @@ pub struct SidebarState {
     pub slide: f32,
 }
 
-/// One device's card. `chart` is `None` while taskmanager doesn't collect that device's load: the card then shows
+/// One device's card. `chart` is `None` while HyperTask doesn't collect that device's load: the card then shows
 /// `—` and no line, never an invented number.
 pub struct Card {
     pub device: Device,

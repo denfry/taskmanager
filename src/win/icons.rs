@@ -27,7 +27,7 @@ pub struct Bgra {
 ///
 /// Only files on local fixed drives are opened. Any process can run from a network share or a
 /// device path; reading such a file would authenticate to that share (leaking the user's NTLM
-/// hash) and, when taskmanager is elevated, parse an untrusted file with admin rights. Those, and
+/// hash) and, when HyperTask is elevated, parse an untrusted file with admin rights. Those, and
 /// relative names such as `app.exe`, get the generic icon for the extension without touching
 /// any file.
 pub fn icon_for(path: &Path, px: u32) -> Option<Bgra> {

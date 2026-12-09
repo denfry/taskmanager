@@ -1,4 +1,4 @@
-# taskmanager
+# HyperTask
 
 A task manager for Windows, written in Rust with GPUI (gpui-kit 0.9). The one hard rule: the window never hangs.
 
@@ -7,7 +7,7 @@ It is built as a rustyfiles add-on and looks like rustyfiles: its own title bar,
 
 ## Look
 
-The colours come from rustyfiles, not from a theme of taskmanager's own. taskmanager reads rustyfiles' `settings.toml`
+The colours come from rustyfiles, not from a theme of HyperTask's own. HyperTask reads rustyfiles' `settings.toml`
 (`theme`, `accent_color`, `backdrop`, `theme_folder`) and the chosen theme folder's `theme.toml`, read-only, and
 follows changes within about 2 s. The Windows accent colour is used unless rustyfiles sets its own. A broken file keeps
 the previous look. On Windows 10 there is no Mica, so the window is opaque.
@@ -16,7 +16,7 @@ rustyfiles also passes `--theme` (its `theme` setting: `system`, `light`, `dark`
 add-on. It colours the first frame and stands in while `settings.toml` can't be found, as with a portable copy that
 keeps its settings elsewhere; when the file is there, the file wins, so later changes in rustyfiles still show.
 
-The settings are found in `%APPDATA%\rustyfiles`. Set `RUSTYFILES_CONFIG_DIR` to point taskmanager (and a rustyfiles
+The settings are found in `%APPDATA%\rustyfiles`. Set `RUSTYFILES_CONFIG_DIR` to point HyperTask (and a rustyfiles
 test copy) at another folder, so trying a theme never touches the real settings.
 
 ## Motion
@@ -53,7 +53,7 @@ Without it, Windows' display language is used. A missing text falls back to Engl
 ## One window
 
 A second start brings the running window forward (restoring it if minimized) and exits, so rustyfiles' Dock can
-start the add-on again and again. The first instance owns a named pipe, `\\.\pipe\rustyfiles-taskmanager-<user SID>`,
+start the add-on again and again. The first instance owns a named pipe, `\\.\pipe\rustyfiles-hypertask-<user SID>`,
 that only the same user and SYSTEM can open and no remote client can reach; its medium integrity label lets an
 unelevated start reach an instance running as administrator. If the pipe can't be set up, a window opens anyway.
 "Run as administrator" passes the language and theme on and starts the new instance with `--after <pid>`, so it
@@ -75,15 +75,15 @@ waits for the old window to close instead of handing the start back to it.
 - End a process, a whole application group, or a process tree. Every one of these asks for confirmation first. The
   `Delete` key ends the selected process.
 - Before terminating, the PID is checked against the process creation time, so a PID that was reused after the
-  snapshot is never terminated by mistake. Critical system processes and taskmanager itself are refused.
+  snapshot is never terminated by mistake. Critical system processes and HyperTask itself are refused.
 - "Open file location" opens Explorer with the executable selected.
 - Efficiency mode, as in Windows 11: EcoQoS and the idle priority class for the process (or every process of an
   app), from the toolbar or the context menu; a green leaf marks it. Windows 10 can set it but not report it, so
   there the leaf follows the idle priority class.
 - The context menu also has Search online (Bing, as Task Manager) and the program file's Properties.
 - When access is denied, the message says administrator rights are needed. The sidebar's bottom item restarts
-  taskmanager elevated.
-- The status line shows the process count, how long a collection pass takes, and what taskmanager itself costs.
+  HyperTask elevated.
+- The status line shows the process count, how long a collection pass takes, and what HyperTask itself costs.
 
 The Network column counts each process's traffic from an ETW session on the Microsoft-Windows-Kernel-Network
 provider (TCP and UDP send and receive, IPv4 and IPv6), as Resource Monitor does (`src/win/netetw.rs`). Traffic that

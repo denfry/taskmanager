@@ -170,7 +170,7 @@ impl TaskManager {
         services.update(cx, |s, cx| s.set_look(&look, cx));
 
         // the firmware table and the graphics adapters take a moment to read: never on the UI thread
-        let hardware = crate::blocking::run("taskmanager-hardware", crate::win::hwinfo::read);
+        let hardware = crate::blocking::run("hypertask-hardware", crate::win::hwinfo::read);
         cx.spawn(async move |this, cx| {
             if let Some(hw) = hardware.await {
                 let _ = this.update(cx, |this, cx| {
@@ -312,7 +312,7 @@ impl TaskManager {
     }
 
     pub fn relaunch_elevated(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let job = crate::blocking::run("taskmanager-elevate", crate::win::shell::relaunch_elevated);
+        let job = crate::blocking::run("hypertask-elevate", crate::win::shell::relaunch_elevated);
         cx.spawn_in(window, async move |_, cx| {
             let started = job.await.unwrap_or(false);
             let _ = cx.update(|window, cx| {
@@ -451,12 +451,12 @@ fn is_stale(age: Duration) -> bool {
 }
 
 /// Memory in use as a share of physical memory, 0..=100.
-/// The icon (assets/taskmanager.ico) at 64 px, as raw BGRA pixels: the build decodes no PNG, and GPUI's RenderImage
+/// The icon (assets/hypertask.ico) at 64 px, as raw BGRA pixels: the build decodes no PNG, and GPUI's RenderImage
 /// takes BGRA in an RGBA container, as the exe icons do (`icons.rs`).
 fn logo() -> Arc<RenderImage> {
     static LOGO: std::sync::LazyLock<Arc<RenderImage>> = std::sync::LazyLock::new(|| {
         const SIZE: u32 = 64;
-        let pixels = include_bytes!("../assets/taskmanager-64.bgra").to_vec();
+        let pixels = include_bytes!("../assets/hypertask-64.bgra").to_vec();
         let buf = image::RgbaImage::from_raw(SIZE, SIZE, pixels).expect("64 x 64 x 4 bytes");
         Arc::new(RenderImage::new(vec![image::Frame::new(buf)]))
     });

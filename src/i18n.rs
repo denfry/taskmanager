@@ -77,7 +77,7 @@ fn system_tag() -> Option<String> {
     (n > 1).then(|| String::from_utf16_lossy(&buf[..n as usize - 1]))
 }
 
-/// Languages that write a decimal point; the rest of those taskmanager can be shown in use a comma.
+/// Languages that write a decimal point; the rest of those HyperTask can be shown in use a comma.
 fn uses_decimal_comma(tag: &str) -> bool {
     const POINT: &[&str] = &["en", "ja", "ko", "zh", "he", "hi", "th", "ms", "fil", "km", "ga"];
     let lang = tag.split(['-', '_']).next().unwrap_or("").to_ascii_lowercase();

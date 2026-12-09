@@ -1,4 +1,4 @@
-//! The icon and version resource (`taskmanager.rc`), and the locale files.
+//! The icon and version resource (`hypertask.rc`), and the locale files.
 //!
 //! `locales/<code>.json` (interface translations, `{"<id>": "text"}`) embedded as `LOCALES: &[(code, json)]`, sorted by
 //! code, as rustyfiles' rf-app does. Files starting with "_" are not locales.
@@ -11,8 +11,8 @@ fn main() {
 /// The icon and the name Windows shows for the program, as rustyfiles' rf-app embeds its own. The .rc says 0.1.0 as
 /// a placeholder: the crate's version is written into a copy in OUT_DIR.
 fn resources() {
-    println!("cargo:rerun-if-changed=taskmanager.rc");
-    println!("cargo:rerun-if-changed=assets/taskmanager.ico");
+    println!("cargo:rerun-if-changed=hypertask.rc");
+    println!("cargo:rerun-if-changed=assets/hypertask.ico");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let ver = std::env::var("CARGO_PKG_VERSION").unwrap();
@@ -25,13 +25,13 @@ fn resources() {
     );
     let assets = out.join("assets");
     let _ = std::fs::create_dir_all(&assets);
-    std::fs::copy(dir.join("assets/taskmanager.ico"), assets.join("taskmanager.ico")).expect("copy the icon");
-    let text = std::fs::read_to_string(dir.join("taskmanager.rc"))
-        .expect("read taskmanager.rc")
+    std::fs::copy(dir.join("assets/hypertask.ico"), assets.join("hypertask.ico")).expect("copy the icon");
+    let text = std::fs::read_to_string(dir.join("hypertask.rc"))
+        .expect("read hypertask.rc")
         .replace("0,1,0,0", &commas)
         .replace("\"0.1.0\"", &format!("\"{ver}\""));
-    let copy = out.join("taskmanager.rc");
-    std::fs::write(&copy, text).expect("write taskmanager.rc");
+    let copy = out.join("hypertask.rc");
+    std::fs::write(&copy, text).expect("write hypertask.rc");
     embed_resource::compile(&copy, embed_resource::NONE)
         .manifest_optional()
         .expect("embed the resources");

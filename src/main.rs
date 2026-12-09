@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 #[cfg(not(windows))]
-compile_error!("taskmanager is a Windows task manager");
+compile_error!("HyperTask is a Windows task manager");
 
 mod app;
 mod args;

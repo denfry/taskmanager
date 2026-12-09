@@ -67,7 +67,7 @@ pub fn claim() -> Claim {
 
 /// Per user, so two people signed in at once each get their own Task Manager.
 fn pipe_name(sid: &str) -> String {
-    format!(r"\\.\pipe\rustyfiles-taskmanager-{sid}")
+    format!(r"\\.\pipe\rustyfiles-hypertask-{sid}")
 }
 
 /// Only this user and SYSTEM; `NW` for medium integrity lets an unelevated start write to an elevated instance's pipe.
@@ -112,7 +112,7 @@ fn create(name: &str, sid: &str) -> Result<OwnedHandle, windows::Win32::Foundati
 fn serve(pipe: OwnedHandle) -> mpsc::UnboundedReceiver<()> {
     let (tx, rx) = mpsc::unbounded();
     let spawned = thread::Builder::new()
-        .name("taskmanager-single".into())
+        .name("hypertask-single".into())
         .spawn(move || {
             let h = HANDLE(pipe.as_raw_handle());
             loop {
@@ -218,7 +218,7 @@ mod tests {
     fn a_second_claim_is_handed_to_the_first() {
         // a name of the test's own, so a running Task Manager is not disturbed
         let sid = user_sid().unwrap();
-        let name = format!(r"\\.\pipe\rustyfiles-taskmanager-test-{}", std::process::id());
+        let name = format!(r"\\.\pipe\rustyfiles-hypertask-test-{}", std::process::id());
         let mut rx = serve(create(&name, &sid).unwrap());
         assert!(create(&name, &sid).is_err(), "only one instance may own the pipe");
         assert!(notify(&name));

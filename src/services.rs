@@ -246,7 +246,7 @@ impl ServicesView {
                     Err(_) => break, // the view is gone
                 };
                 if let Some(groups) = job {
-                    let read = crate::blocking::run("taskmanager-services", move || {
+                    let read = crate::blocking::run("hypertask-services", move || {
                         let mut g = groups.lock().unwrap_or_else(|e| e.into_inner());
                         crate::win::services::list(&mut g)
                     });
@@ -310,7 +310,7 @@ impl ServicesView {
         let Some(s) = self.selected(cx) else { return };
         let (name, display) = (s.name.clone(), s.display.clone());
         let elevated = self.elevated;
-        let job = crate::blocking::run("taskmanager-service", move || crate::win::services::control(&name, action));
+        let job = crate::blocking::run("hypertask-service", move || crate::win::services::control(&name, action));
         cx.spawn_in(window, async move |this, cx| {
             let Some(result) = job.await else { return };
             let _ = this.update_in(cx, |this, window, cx| {
@@ -343,13 +343,13 @@ impl ServicesView {
     }
 
     fn open_services(&mut self, _: &OpenServices, _: &mut Window, _: &mut Context<Self>) {
-        drop(crate::blocking::run("taskmanager-services-msc", crate::win::shell::open_services_console));
+        drop(crate::blocking::run("hypertask-services-msc", crate::win::shell::open_services_console));
     }
 
     fn search_online(&mut self, _: &SearchService, _: &mut Window, cx: &mut Context<Self>) {
         let Some(s) = self.selected(cx) else { return };
         let query = format!("{} {}", s.name, s.display);
-        drop(crate::blocking::run("taskmanager-search", move || crate::win::shell::search_online(&query)));
+        drop(crate::blocking::run("hypertask-search", move || crate::win::shell::search_online(&query)));
     }
 }
 

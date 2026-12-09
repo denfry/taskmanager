@@ -66,7 +66,7 @@ pub fn open_services_console() {
     }
 }
 
-/// Whether taskmanager runs with an elevated (administrator) token.
+/// Whether HyperTask runs with an elevated (administrator) token.
 pub fn is_elevated() -> bool {
     unsafe {
         let mut token = HANDLE::default();
@@ -101,7 +101,7 @@ fn command_line(args: &[String]) -> String {
     args.iter().map(|a| format!("\"{a}\"")).collect::<Vec<_>>().join(" ")
 }
 
-/// Starts a new taskmanager with the UAC prompt. Returns false when the user declined the prompt
+/// Starts a new HyperTask with the UAC prompt. Returns false when the user declined the prompt
 /// or the start failed; the caller keeps running in that case.
 pub fn relaunch_elevated() -> bool {
     let Ok(exe) = std::env::current_exe() else {

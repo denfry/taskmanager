@@ -13,7 +13,7 @@ use super::resolve::Sources;
 use super::rf_settings::{RfLook, ThemePref, config_dir, parse_settings};
 use super::theme_folder::{ThemeColors, parse_theme_colors, theme_toml_path};
 
-/// How often the sources are checked. Changing a setting in rustyfiles shows up in taskmanager within this time.
+/// How often the sources are checked. Changing a setting in rustyfiles shows up in HyperTask within this time.
 const POLL: Duration = Duration::from_secs(2);
 
 /// `None`: the file isn't there (rustyfiles not installed, no theme): use the default. `Some(Err)`: it couldn't be
@@ -120,7 +120,7 @@ impl<T: Clone> Cached<T> {
 pub fn watch(theme_arg: Option<ThemePref>) -> mpsc::Receiver<Sources> {
     let (mut tx, rx) = mpsc::channel::<Sources>(1);
     thread::Builder::new()
-        .name("taskmanager-look".into())
+        .name("hypertask-look".into())
         .spawn(move || {
             let mica = crate::win::registry::build_number().is_some_and(|b| mica_build(&b));
             let dir = config_dir();
@@ -226,7 +226,7 @@ mod tests {
 
     #[test]
     fn another_file_with_the_same_time_is_read_anew() {
-        let dir = std::env::temp_dir().join(format!("taskmanager-cached-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("hypertask-cached-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (a, b) = (dir.join("a.toml"), dir.join("b.toml"));
         std::fs::write(&a, "nord").unwrap();

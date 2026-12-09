@@ -181,7 +181,7 @@ fn panels(s: &PerfState, look: &Look) -> Vec<Panel> {
     .collect()
 }
 
-/// A second of history under the chart; `None` for the seconds before taskmanager started.
+/// A second of history under the chart; `None` for the seconds before HyperTask started.
 type Point = (usize, Option<f32>);
 
 /// The minute as the chart's data: always `POINTS` long, padded on the left, so the newest second sits at the right

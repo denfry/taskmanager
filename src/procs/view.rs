@@ -22,7 +22,7 @@ use crate::snapshot::{ProcKey, Snapshot};
 use crate::text;
 use crate::win::process::{KillReport, set_efficiency_all, terminate_all};
 
-crate::actions!(taskmanager, [EndTask, EndTree, OpenLocation, Efficiency, SearchOnline, Properties]);
+crate::actions!(hypertask, [EndTask, EndTree, OpenLocation, Efficiency, SearchOnline, Properties]);
 
 const CONTEXT: &str = "Processes";
 
@@ -208,7 +208,7 @@ impl ProcessesView {
             return;
         }
         let elevated = self.elevated;
-        let job = crate::blocking::run("taskmanager-efficiency", move || set_efficiency_all(&targets, on));
+        let job = crate::blocking::run("hypertask-efficiency", move || set_efficiency_all(&targets, on));
         cx.spawn_in(window, async move |_, cx| {
             let Some(report) = job.await else { return };
             let Some((_, why)) = report.failed.first() else { return };
@@ -234,7 +234,7 @@ impl ProcessesView {
             None => row.name.clone(),
         };
         // fire and forget: the thread starts at once, and there is no answer to wait for
-        drop(crate::blocking::run("taskmanager-search", move || crate::win::shell::search_online(&query)));
+        drop(crate::blocking::run("hypertask-search", move || crate::win::shell::search_online(&query)));
     }
 
     /// The program file's Properties sheet.
@@ -246,11 +246,11 @@ impl ProcessesView {
             window.push_notification(Notification::warning(text::path_hidden(&row.name)), cx);
             return;
         };
-        drop(crate::blocking::run("taskmanager-properties", move || crate::win::shell::properties(&exe)));
+        drop(crate::blocking::run("hypertask-properties", move || crate::win::shell::properties(&exe)));
     }
 
     fn end(&mut self, targets: Vec<ProcKey>, window: &mut Window, cx: &mut Context<Self>) {
-        let job = crate::blocking::run("taskmanager-end", move || terminate_all(&targets));
+        let job = crate::blocking::run("hypertask-end", move || terminate_all(&targets));
         cx.spawn_in(window, async move |this, cx| {
             let Some(report) = job.await else { return };
             let _ = this.update_in(cx, |this, window, cx| this.report(report, window, cx));
@@ -300,7 +300,7 @@ impl ProcessesView {
             window.push_notification(Notification::warning(text::path_hidden(&row.name)), cx);
             return;
         };
-        let job = crate::blocking::run("taskmanager-reveal", move || crate::win::shell::reveal(&exe));
+        let job = crate::blocking::run("hypertask-reveal", move || crate::win::shell::reveal(&exe));
         cx.spawn_in(window, async move |_, cx| {
             if let Some(Err(e)) = job.await {
                 let _ = cx.update(|window, cx| {

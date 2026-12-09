@@ -1,11 +1,5 @@
 [
  {
-  "id": "bfea8d1b",
-  "key": "Task Manager",
-  "tr": "Task Manager",
-  "en": "Task Manager"
- },
- {
   "id": "df5df2ba",
   "key": "Processes",
   "tr": "Processes",
@@ -144,10 +138,10 @@
   "en": "Threads: {n}"
  },
  {
-  "id": "7686b8e8",
-  "key": "Task Manager: {cpu} CPU, {memory}",
-  "tr": "Task Manager: {cpu} CPU, {memory}",
-  "en": "Task Manager: {cpu} CPU, {memory}"
+  "id": "0e3befc5",
+  "key": "HyperTask: {cpu} CPU, {memory}",
+  "tr": "HyperTask: {cpu} CPU, {memory}",
+  "en": "HyperTask: {cpu} CPU, {memory}"
  },
  {
   "id": "ebed144f",
@@ -402,10 +396,10 @@
   "en": "The processes have already ended"
  },
  {
-  "id": "39f71584",
-  "key": "Restart Task Manager as administrator (the button at the bottom of the sidebar).",
-  "tr": "Restart Task Manager as administrator (the button at the bottom of the sidebar).",
-  "en": "Restart Task Manager as administrator (the button at the bottom of the sidebar)."
+  "id": "592b40a1",
+  "key": "Restart HyperTask as administrator (the button at the bottom of the sidebar).",
+  "tr": "Restart HyperTask as administrator (the button at the bottom of the sidebar).",
+  "en": "Restart HyperTask as administrator (the button at the bottom of the sidebar)."
  },
  {
   "id": "16b563a1",

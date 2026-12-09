@@ -18,7 +18,7 @@ use windows::Win32::System::Diagnostics::Etw::{
 };
 use windows::core::{GUID, HSTRING, PWSTR};
 
-const SESSION: &str = "rustyfiles-taskmanager-network";
+const SESSION: &str = "rustyfiles-hypertask-network";
 
 /// Microsoft-Windows-Kernel-Network.
 const PROVIDER: GUID = GUID::from_u128(0x7dd42a49_5329_4832_8dfd_43d979153a88);
@@ -139,7 +139,7 @@ pub fn start() -> Result<(), String> {
         return Err(format!("EnableTrace: {}", windows::core::Error::from(r.to_hresult()).message()));
     }
     thread::Builder::new()
-        .name("taskmanager-network".into())
+        .name("hypertask-network".into())
         .spawn(|| {
             let mut name: Vec<u16> = SESSION.encode_utf16().chain(Some(0)).collect();
             let mut log = EVENT_TRACE_LOGFILEW {

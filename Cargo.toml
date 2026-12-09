@@ -1,6 +1,6 @@
 [package]
-name = "taskmanager"
-version = "0.1.0"
+name = "hypertask"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -67,6 +67,6 @@ codegen-units = 4
 strip = true
 
 [patch.crates-io]
-# rustyfiles' fork of GPUI's Windows layer (window material, renderer); same rev as rustyfiles so taskmanager looks and
+# rustyfiles' fork of GPUI's Windows layer (window material, renderer); same rev as rustyfiles so HyperTask looks and
 # behaves like it.
 gpui-pre-windows = { git = "https://github.com/gelenmedya/gpui-pre-windows", rev = "1f11b7abb83158a67cc9b9a99053fd8896c979ea" }
